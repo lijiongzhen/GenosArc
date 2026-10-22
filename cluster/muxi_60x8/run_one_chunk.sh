@@ -8,7 +8,8 @@ SOURCE_FASTA=${SOURCE_FASTA:?SOURCE_FASTA is required}
 CHUNK_ID=${CHUNK_ID:-${1:-}}
 GLOBAL_ABORT_FILE=${GLOBAL_ABORT_FILE:-${OUT_ROOT}/abort_requested.txt}
 CHUNK_TIMEOUT_SECONDS=${CHUNK_TIMEOUT_SECONDS:-14400}
-STALL_TIMEOUT_SECONDS=${STALL_TIMEOUT_SECONDS:-3600}
+PHASE_STARTUP_TIMEOUT_SECONDS=${PHASE_STARTUP_TIMEOUT_SECONDS:-1800}
+STALL_TIMEOUT_SECONDS=${STALL_TIMEOUT_SECONDS:-1800}
 WATCHDOG_POLL_SECONDS=${WATCHDOG_POLL_SECONDS:-10}
 KILL_GRACE_SECONDS=${KILL_GRACE_SECONDS:-60}
 ABORT_KILL_GRACE_SECONDS=${ABORT_KILL_GRACE_SECONDS:-10}
@@ -40,6 +41,7 @@ request_abort() {
 
 run_pid=""
 watchdog_pid=""
+LAST_RUN_FAILURE=""
 cleanup() {
     [[ -n "${watchdog_pid}" ]] && kill "${watchdog_pid}" >/dev/null 2>&1 || true
     if [[ -n "${run_pid}" ]] && kill -0 "${run_pid}" >/dev/null 2>&1; then
@@ -52,6 +54,13 @@ trap cleanup EXIT
 
 run_watched() {
     local phase=$1
+    local readiness_pattern=""
+    case "${phase}" in
+        compress) readiness_pattern="[MGPU_ENCODE_WAVE]" ;;
+        decompress) readiness_pattern="[MGPU_DECODE_WAVE]" ;;
+    esac
+    local watchdog_reason_file=${CASE_DIR}/.${phase}.watchdog_reason
+    rm -f "${watchdog_reason_file}"
     shift
     echo "[PHASE START] phase=${phase} chunk=${CHUNK_ID} time=$(date '+%F %T %Z')" | tee -a "${LOG}"
     setsid timeout --signal=TERM --kill-after="${KILL_GRACE_SECONDS}" \
@@ -60,19 +69,36 @@ run_watched() {
     (
         signature=$(stat -c '%s:%Y' "${LOG}" 2>/dev/null || echo missing)
         last_progress=${SECONDS}
+        phase_started=${SECONDS}
+        ready=0
         while kill -0 "${run_pid}" >/dev/null 2>&1; do
             sleep "${WATCHDOG_POLL_SECONDS}"
             if [[ -f "${GLOBAL_ABORT_FILE}" ]]; then
+                echo global_abort > "${watchdog_reason_file}"
                 kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
                 sleep "${ABORT_KILL_GRACE_SECONDS}"
                 kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
                 exit 99
+            fi
+            if [[ -n "${readiness_pattern}" && ${ready} -eq 0 ]]; then
+                if grep -Fq "${readiness_pattern}" "${LOG}"; then
+                    ready=1
+                    echo "[WATCHDOG READY] phase=${phase} marker=${readiness_pattern}" >> "${LOG}"
+                elif (( SECONDS - phase_started >= PHASE_STARTUP_TIMEOUT_SECONDS )); then
+                    echo startup_timeout > "${watchdog_reason_file}"
+                    echo "[WATCHDOG] phase=${phase} first_wave_timeout=${PHASE_STARTUP_TIMEOUT_SECONDS}s" >> "${LOG}"
+                    kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
+                    sleep "${KILL_GRACE_SECONDS}"
+                    kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
+                    exit 125
+                fi
             fi
             current=$(stat -c '%s:%Y' "${LOG}" 2>/dev/null || echo missing)
             if [[ "${current}" != "${signature}" ]]; then
                 signature=${current}
                 last_progress=${SECONDS}
             elif (( SECONDS - last_progress >= STALL_TIMEOUT_SECONDS )); then
+                echo no_progress_timeout > "${watchdog_reason_file}"
                 echo "[WATCHDOG] phase=${phase} stalled=${STALL_TIMEOUT_SECONDS}s" >> "${LOG}"
                 kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
                 sleep "${KILL_GRACE_SECONDS}"
@@ -88,6 +114,14 @@ run_watched() {
     wait "${watchdog_pid}" >/dev/null 2>&1 || true
     run_pid=""
     watchdog_pid=""
+    LAST_RUN_FAILURE=""
+    if [[ -f "${watchdog_reason_file}" ]]; then
+        LAST_RUN_FAILURE=$(<"${watchdog_reason_file}")
+        rm -f "${watchdog_reason_file}"
+        status=124
+    elif (( status == 124 )); then
+        LAST_RUN_FAILURE=phase_hard_timeout
+    fi
     echo "[PHASE END] phase=${phase} chunk=${CHUNK_ID} status=${status}" | tee -a "${LOG}"
     return "${status}"
 }
@@ -103,7 +137,7 @@ if (( status == 0 )); then
         --fasta "${SOURCE_FASTA}" --fai "${SOURCE_FAI}" --contig "${CONTIG}" \
         --start0 "${START0}" --end0 "${END0}" --output "${CHUNK_FASTA}"
     status=$?
-    (( status == 0 )) || reason=slice_failed
+    (( status == 0 )) || reason=${LAST_RUN_FAILURE:-slice_failed}
 fi
 if (( status == 0 )); then
     run_watched compress "${GENOSARC_BIN}" compress \
@@ -112,14 +146,14 @@ if (( status == 0 )); then
         --workers "${WORKERS}" --gpu-ids "${GPU_IDS}" --per-gpu-batch 320 \
         --dtype bf16 --deterministic --strict-deterministic
     status=$?
-    (( status == 0 )) || reason=compress_failed
+    (( status == 0 )) || reason=${LAST_RUN_FAILURE:-compress_failed}
 fi
 if (( status == 0 )); then
     run_watched decompress "${GENOSARC_BIN}" decompress \
         --model "${MODEL}" --input "${ARCHIVE}" --output "${DECODED}" \
         --gpu-ids "${GPU_IDS}" --dtype bf16
     status=$?
-    (( status == 0 )) || reason=decompress_failed
+    (( status == 0 )) || reason=${LAST_RUN_FAILURE:-decompress_failed}
 fi
 if (( status == 0 )) && ! cmp -s "${CHUNK_FASTA}" "${DECODED}"; then
     status=1
@@ -129,14 +163,14 @@ if (( status == 0 )); then
     run_watched verify_structure "${GENOSARC_BIN}" verify \
         --archive "${ARCHIVE}" --structural-only
     status=$?
-    (( status == 0 )) || reason=archive_verify_failed
+    (( status == 0 )) || reason=${LAST_RUN_FAILURE:-archive_verify_failed}
 fi
 if (( status == 0 )); then
     run_watched build_index "${GENOSARC_BIN}" build-chunk-index \
         --archive "${ARCHIVE}" --chunk-fasta "${CHUNK_FASTA}" --contig "${CONTIG}" \
         --chunk-start0 "${START0}" --chunk-end0 "${END0}" --out-dir "${CASE_DIR}"
     status=$?
-    (( status == 0 )) || reason=index_failed
+    (( status == 0 )) || reason=${LAST_RUN_FAILURE:-index_failed}
 fi
 
 if (( status == 0 )) && [[ -f "${GLOBAL_ABORT_FILE}" ]]; then

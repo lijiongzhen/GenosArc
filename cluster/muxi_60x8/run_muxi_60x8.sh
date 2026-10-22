@@ -37,8 +37,8 @@ command -v "${GENOSARC_BIN}" >/dev/null 2>&1 || {
     echo "[FAIL] installed genosarc executable is not on PATH: ${GENOSARC_BIN}"; exit 2;
 }
 version=$(${GENOSARC_BIN} --version 2>&1) || exit $?
-[[ "${version}" == "genosarc 1.0.0-rc1" ]] || {
-    echo "[FAIL] v1.0.0-rc1 is required, observed: ${version}"; exit 2;
+[[ "${version}" == "genosarc 1.0.0-rc2" ]] || {
+    echo "[FAIL] v1.0.0-rc2 is required, observed: ${version}"; exit 2;
 }
 [[ "${ALLOCATION_WORKERS}" == "60" && "${GPUS_PER_WORKER}" == "8" \
     && "${WORKERS}" == "8" && "${GPU_IDS}" == "0,1,2,3,4,5,6,7" ]] || {

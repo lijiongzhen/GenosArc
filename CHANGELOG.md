@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-rc2 - 2026-10-22
+
+- Added bounded startup, installation, first-wave, no-progress, and total-run
+  timeouts to the Muxi acceptance workflow.
+- Added atomic phase/failure state files and process-group cleanup on failure.
+- Made shared-checkout Git validation independent of per-node global Git
+  configuration.
+- Set the cuBLAS workspace required by strict deterministic execution.
+
 ## 1.0.0-rc1 - 2026-10-22
 
 - Added stable `compress`, `decompress`, `extract-region`, and `verify` commands.

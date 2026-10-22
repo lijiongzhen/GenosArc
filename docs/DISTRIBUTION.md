@@ -25,7 +25,7 @@ should immediately affect the installed command.
 Users can clone a tagged release and install it:
 
 ```bash
-git clone --branch v1.0.0-rc1 --depth 1 \
+git clone --branch v1.0.0-rc2 --depth 1 \
   https://github.com/OWNER/GenosArc.git
 python -m pip install ./GenosArc
 genosarc --help
@@ -35,7 +35,7 @@ They can also install a tag directly without retaining a checkout:
 
 ```bash
 python -m pip install \
-  "genosarc @ git+https://github.com/OWNER/GenosArc.git@v1.0.0-rc1"
+  "genosarc @ git+https://github.com/OWNER/GenosArc.git@v1.0.0-rc2"
 ```
 
 Replace `OWNER` only after the final GitHub organization or user is known.

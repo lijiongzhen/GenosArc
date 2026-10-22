@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from genosarc import __release__
+from genosarc import __release__, __version__
 from genosarc.cli import COMMANDS
 from genosarc.archive_codec import make_blob, write_archive
 from genosarc.cli import main as cli_main
@@ -30,6 +30,24 @@ class CliClusterVerifyTest(unittest.TestCase):
             COMMANDS["summarize-acceptance"],
             ("genosarc.acceptance", "main"),
         )
+
+    def test_rc2_release_version(self) -> None:
+        self.assertEqual(__version__, "1.0.0rc2")
+        self.assertEqual(__release__, "1.0.0-rc2")
+
+    def test_muxi_launchers_include_bounded_startup_and_determinism(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        runtime = (root / "cluster/muxi_60x8/muxi_runtime_env.sh").read_text()
+        worker = (root / "cluster/muxi_60x8/run_one_chunk.sh").read_text()
+        acceptance = (
+            root / "release/muxi_acceptance_27mb/run_muxi_acceptance_27mb.sh"
+        ).read_text()
+        self.assertIn('CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"', runtime)
+        self.assertIn("PHASE_STARTUP_TIMEOUT_SECONDS", worker)
+        self.assertIn("[MGPU_ENCODE_WAVE]", worker)
+        self.assertIn("[MGPU_DECODE_WAVE]", worker)
+        self.assertIn("ROUNDTRIP_TIMEOUT_SECONDS", acceptance)
+        self.assertIn('safe.directory="${REPO_ROOT}"', acceptance)
 
     def test_fai_slice_across_lines(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
