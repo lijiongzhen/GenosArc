@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use GenosArc, please cite this software and the associated article."
+title: "GenosArc"
+type: software
+version: "0.1.0"
+date-released: "2026-10-20"
+authors:
+  - family-names: "TO_BE_CONFIRMED"
+    given-names: "TO_BE_CONFIRMED"
+repository-code: "https://github.com/TO_BE_CONFIRMED/GenosArc"
+license: Apache-2.0
+

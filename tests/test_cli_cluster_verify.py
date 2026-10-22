@@ -1,0 +1,123 @@
+import contextlib
+import hashlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from genosarc import __release__
+from genosarc.cli import COMMANDS
+from genosarc.archive_codec import make_blob, write_archive
+from genosarc.cli import main as cli_main
+from genosarc.cluster_tools import _copy_region, read_fai, scan_fasta, write_fai
+from genosarc.codec_commands import MODEL_ASSET_SET_SHA256, MODEL_REVISION
+from genosarc.fasta_codec import read_fasta_sample
+from genosarc.region_access import parse_region
+from genosarc.verify import verify_structure
+
+
+class CliClusterVerifyTest(unittest.TestCase):
+    def test_cli_version(self) -> None:
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["genosarc", "--version"]), contextlib.redirect_stdout(output):
+            self.assertEqual(cli_main(), 0)
+        self.assertEqual(output.getvalue().strip(), f"genosarc {__release__}")
+
+    def test_release_acceptance_command_is_registered(self) -> None:
+        self.assertEqual(
+            COMMANDS["summarize-acceptance"],
+            ("genosarc.acceptance", "main"),
+        )
+
+    def test_fai_slice_across_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fasta = root / "input.fa"
+            fasta.write_bytes(b">chr1 description\nACGTACGT\nNNac\n>chr2\nTTTT\nGG\n")
+            records = scan_fasta(fasta)
+            fai = root / "input.fa.fai"
+            write_fai(fai, records)
+            row = read_fai(fai)["chr1"]
+            with fasta.open("rb") as handle:
+                observed = _copy_region(handle, row, 3, 11)
+            self.assertEqual(observed, b"TACGTNNa")
+
+    def test_region_coordinate_conversion(self) -> None:
+        self.assertEqual(parse_region("chr1:10-20", "1-based-inclusive"), ("chr1", 9, 20))
+        self.assertEqual(parse_region("chr1:9-20", "0-based-half-open"), ("chr1", 9, 20))
+
+    def test_structural_verification_of_side_only_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fasta = root / "input.fa"
+            fasta.write_bytes(b">n-only\nNNn\n")
+            sample = read_fasta_sample(fasta, None)
+            specs = [
+                ("block_ranges", b"", "raw"),
+                ("packed_anchors", b"", "raw"),
+                ("block_index_compact", b"", "raw"),
+                *(
+                    (name, data, "raw")
+                    for name, data in sample["side_streams"].items()
+                ),
+            ]
+            blobs = {}
+            blob_metadata = []
+            for name, data, method in specs:
+                metadata, payload = make_blob(name, data, method)
+                blobs[name] = payload
+                blob_metadata.append(metadata.__dict__)
+            archive_metadata = {
+                "format": "genosarc-gfarcb",
+                "version": 1,
+                "physical_format": "GFARC_BLOCK_V1-json-header",
+                "model": {
+                    "repository": "BGI-HangzhouAI/Genos-1.2B",
+                    "revision": MODEL_REVISION,
+                    "asset_set_sha256": MODEL_ASSET_SET_SHA256,
+                },
+                "codec": {
+                    "profile": "speed-v1",
+                    "alphabet": "ACGT",
+                    "block_size": 4096,
+                    "anchor_len": 64,
+                    "cdf_bits": 12,
+                    "temperature": 1.0,
+                    "side_compression": "brotli_11",
+                    "encode_mode": "batched-step-multigpu",
+                    "per_gpu_batch": 320,
+                    "workers": 1,
+                    "scheduling": "contiguous-wave-v1",
+                    "wave_batch_size": 320,
+                    "deterministic": True,
+                    "strict_deterministic": True,
+                },
+                "sample": {
+                    "max_sequence_chars": None,
+                    "total_sequence_chars": 3,
+                    "acgt_bases": 0,
+                    "n_bases": 3,
+                    "other_bases": 0,
+                    "lowercase_bases": 1,
+                    "records": 1,
+                    "seq_lines": 1,
+                    "original_sha256": hashlib.sha256(sample["original"]).hexdigest(),
+                    "acgt_sha256": hashlib.sha256(b"").hexdigest(),
+                },
+                "block_count": 0,
+                "blocks": [],
+                "blobs": blob_metadata,
+                "encode_stats": {},
+                "worker_stats": [],
+            }
+            archive = root / "side-only.gfarcb"
+            write_archive(archive, archive_metadata, blobs)
+            result = verify_structure(archive)
+            self.assertEqual(result["stored_blob_checksums"], "pass")
+            self.assertEqual(result["side_stream_counts"], "pass")
+
+
+if __name__ == "__main__":
+    unittest.main()

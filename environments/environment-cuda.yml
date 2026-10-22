@@ -1,0 +1,11 @@
+name: genosarc-cuda
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - Brotli>=1.1
+      - jsonschema>=4.18
+      - numpy>=1.24
+      - transformers>=4.45

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genosarc"
+version = "1.0.0rc1"
+description = "Lossless FASTA archives driven by Genos genomic language-model probabilities"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = [
+  "Brotli>=1.1",
+  "jsonschema>=4.18",
+  "numpy>=1.24",
+  "transformers>=4.45",
+]
+
+[project.scripts]
+genosarc = "genosarc.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+genosarc = ["schemas/*.json"]

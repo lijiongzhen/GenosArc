@@ -1,0 +1,16 @@
+{
+  "archive_format": "genosarc-gfarcb/v1",
+  "coordinate_index_formats": [
+    "org.genosarc.chunk-coordinate-index/v1",
+    "org.genosarc.global-coordinate-index/v1"
+  ],
+  "frozen_on": "2026-10-20",
+  "files": {
+    "docs/FORMAT_SPEC.md": "d2df049cf5b2e733a3ef102a8534f1ed4bb08c9834d88c2da5547602964836db",
+    "schemas/archive-metadata-v1.schema.json": "7c0417b9c4b931bfbed35683eed0ee41282ce135373ee73ab7a19a0c4b2181bc",
+    "schemas/chunk-coordinate-index-v1.schema.json": "e8d5173dfb7319d4a94c334fc792577ed9f73b1921ae3702b29f0cd8ffd511d6",
+    "schemas/global-coordinate-index-v1.schema.json": "c5eb641621dfdb40bc8ef3191e0940fcd87c68e4a2f6b6b29b8f9b22518b7ac1"
+  },
+  "status": "frozen",
+  "version": 1
+}

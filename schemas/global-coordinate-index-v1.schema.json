@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "global-coordinate-index-v1.schema.json",
+  "title": "GenosArc global coordinate index v1",
+  "type": "object",
+  "required": ["schema_id", "schema_version", "scheduling", "coordinate_system", "manifest", "chunks", "total_reference_bases", "covered_reference_bases", "coverage_complete", "contigs", "archives", "entries"],
+  "properties": {
+    "schema_id": {"const": "org.genosarc.global-coordinate-index"},
+    "schema_version": {"const": 1},
+    "version": {"const": 1},
+    "scheduling": {"const": "contiguous-wave-v1"},
+    "coordinate_system": {"const": "0-based half-open"},
+    "manifest": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:[\\\\/])(?!.*(?:^|/)\\.\\.(?:/|$)).+"},
+    "chunks": {"type": "integer", "minimum": 1},
+    "total_reference_bases": {"type": "integer", "minimum": 1},
+    "covered_reference_bases": {"type": "integer", "minimum": 1},
+    "coverage_complete": {"const": true},
+    "contigs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "reference_start0", "reference_end0", "first_global_unit_id", "unit_count"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "reference_start0": {"type": "integer", "minimum": 0},
+          "reference_end0": {"type": "integer", "minimum": 1},
+          "first_global_unit_id": {"type": "integer", "minimum": 0},
+          "unit_count": {"type": "integer", "minimum": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    "archives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["chunk_id", "contig", "start0", "end0", "archive", "archive_sha256"],
+        "properties": {
+          "chunk_id": {"type": "integer", "minimum": 0},
+          "contig": {"type": "string", "minLength": 1},
+          "start0": {"type": "integer", "minimum": 0},
+          "end0": {"type": "integer", "minimum": 1},
+          "archive": {"type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:[\\\\/])(?!.*(?:^|/)\\.\\.(?:/|$)).+"},
+          "archive_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "entries": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["global_unit_id", "chunk_id", "contig", "unit_id", "kind", "wave_id", "superwave_id", "worker_id", "worker_wave_index", "first_block_id", "block_count", "acgt_start", "acgt_end", "chunk_sequence_start0", "chunk_sequence_end0", "reference_start0", "reference_end0", "range_offset", "range_bytes", "anchor_offset", "anchor_bytes", "n_ordinal_start", "n_ordinal_end", "other_ordinal_start", "other_ordinal_end"],
+      "properties": {
+        "global_unit_id": {"type": "integer", "minimum": 0},
+        "chunk_id": {"type": "integer", "minimum": 0},
+        "contig": {"type": "string", "minLength": 1},
+        "unit_id": {"type": "integer", "minimum": 0},
+        "kind": {"enum": ["serial-prologue", "anchored-wave", "side-only"]},
+        "wave_id": {"type": "integer", "minimum": -1},
+        "superwave_id": {"type": "integer", "minimum": -1},
+        "worker_id": {"type": "integer", "minimum": 0},
+        "worker_wave_index": {"type": "integer", "minimum": 0},
+        "first_block_id": {"type": "integer", "minimum": -1},
+        "block_count": {"type": "integer", "minimum": 0},
+        "acgt_start": {"type": "integer", "minimum": 0},
+        "acgt_end": {"type": "integer", "minimum": 0},
+        "chunk_sequence_start0": {"type": "integer", "minimum": 0},
+        "chunk_sequence_end0": {"type": "integer", "minimum": 1},
+        "reference_start0": {"type": "integer", "minimum": 0},
+        "reference_end0": {"type": "integer", "minimum": 1},
+        "range_offset": {"type": "integer", "minimum": 0},
+        "range_bytes": {"type": "integer", "minimum": 0},
+        "anchor_offset": {"type": "integer", "minimum": 0},
+        "anchor_bytes": {"type": "integer", "minimum": 0},
+        "n_ordinal_start": {"type": "integer", "minimum": 0},
+        "n_ordinal_end": {"type": "integer", "minimum": 0},
+        "other_ordinal_start": {"type": "integer", "minimum": 0},
+        "other_ordinal_end": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,139 @@
+# GenosArc
+
+GenosArc is a lossless FASTA archive codec that converts probabilities from
+the public Genos-1.2B genomic language model into integer CDFs and range-coded
+payloads. This repository is the publication-oriented extraction of the code
+used for the GigaScience Technical Note experiments.
+
+The repository is currently the `1.0.0-rc1` release candidate. It contains the
+frozen whole-file codec, coordinate-contiguous wave scheduler, complete-file
+verification, coordinate indexes, indexed region extraction, and a generic
+60-rank x 8-GPU Muxi launcher.
+
+## Frozen publication profile
+
+The primary profile is `speed-v1`:
+
+| Setting | Value |
+| --- | ---: |
+| payload block | 4,096 A/C/G/T bases |
+| anchor | 64 A/C/G/T bases |
+| integer CDF | 12 bits |
+| temperature | 1.0 |
+| side streams | Brotli level 11 |
+| Muxi C550 wave batch | 320 blocks/GPU |
+| scheduling | `contiguous-wave-v1` |
+| model inference dtype | BF16 |
+| deterministic mode | enabled, strict |
+
+The execution batch is recorded in every archive, and archives must be decoded
+with their recorded schedule. MetaX C550 on the Muxi platform is the officially
+supported and publication-validated v1 runtime. NVIDIA A40 support is planned
+for a later compatibility test; it is not part of the current v1 support
+claim. Cross-platform archive interchange is not claimed.
+
+## Model dependency
+
+The model is public and ungated:
+
+- repository: <https://github.com/BGI-HangzhouAI/Genos>
+- weights: <https://huggingface.co/BGI-HangzhouAI/Genos-1.2B>
+- frozen Hugging Face revision: `7774c6bff2af54869436ffa02ef51e944ebbb8a8`
+- experiment asset-set SHA256: `364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0`
+
+The model files are not redistributed in this repository. See
+[`docs/MODEL_ASSET.md`](docs/MODEL_ASSET.md) for file hashes and license notes.
+The upstream Genos GitHub repository identifies Apache-2.0, while the
+Genos-1.2B Hugging Face model card identifies MIT; GenosArc records both
+statements rather than replacing either one.
+
+## Install
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+Install the PyTorch build appropriate for the target accelerator separately.
+The supported v1 environment uses a MetaX-provided PyTorch build on C550.
+
+The repository is not yet published on GitHub or PyPI. Once released, users
+will be able to install it from the GitHub tag or, if the PyPI release is
+approved, with `python -m pip install genosarc`. The `.gfarcb` suffix identifies
+archives created by GenosArc; it is not a software download format. See
+[`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for the current and planned
+installation paths.
+
+## Current commands
+
+```bash
+genosarc --version
+genosarc --help
+genosarc compress --model /path/to/Genos-1.2B --input input.fa --output input.gfarcb
+genosarc decompress --model /path/to/Genos-1.2B --input input.gfarcb --output restored.fa
+genosarc verify --archive input.gfarcb --model /path/to/Genos-1.2B
+genosarc verify --archive input.gfarcb --structural-only
+genosarc extract-region \
+  --index whole_genome_coordinate_index.json \
+  --region chr1:1000000-2000000 \
+  --model /path/to/Genos-1.2B \
+  --output chr1_1000000_2000000.fa
+genosarc build-chunk-index --help
+genosarc build-global-index --help
+genosarc inspect-archive ARCHIVE.gfarcb
+genosarc validate-index coordinate-index.json
+genosarc migrate-archive-v1 \
+  --input legacy.gfarcb \
+  --output release.gfarcb \
+  --model-provenance model_provenance_final.json
+```
+
+The region syntax is 1-based inclusive by default. GenosArc decodes every
+complete access unit overlapping the request and returns only the requested
+coordinate interval; the report records access amplification and decoded wave
+identities.
+
+Example Muxi roundtrip test:
+
+```bash
+genosarc roundtrip \
+  --model /path/to/Genos-1.2B \
+  --input input.fa \
+  --out-dir output \
+  --per-gpu-batch 320 \
+  --workers 8 \
+  --gpu-ids 0,1,2,3,4,5,6,7 \
+  --dtype bf16 \
+  --strict-deterministic
+```
+
+The generic publication launcher is under `cluster/muxi_60x8/`. It invokes
+only an installed `genosarc 1.0.0-rc1` executable and rejects another version;
+it never imports source files from this checkout or an experiment directory.
+
+The frozen-release builder and the single-node 27 Mb Muxi acceptance workflow
+are under `release/`. A release manifest binds the exact Git commit and tag,
+wheel SHA256, schema lock, and frozen model revision and asset-set fingerprint.
+
+## Formats
+
+The publication writer is frozen to:
+
+- archive metadata: `genosarc-gfarcb` version 1;
+- physical archive: `GFARC_BLOCK_V1` with a canonical JSON header;
+- chunk coordinate index: `org.genosarc.chunk-coordinate-index` version 1;
+- global coordinate index: `org.genosarc.global-coordinate-index` version 1.
+
+All new indexes store archive references as relative paths. Full definitions
+and compatibility rules are in [`docs/FORMAT_SPEC.md`](docs/FORMAT_SPEC.md)
+and the machine-readable JSON Schemas under `schemas/`.
+The supported execution path and retained compatibility modules are described
+in [`docs/CODE_LAYOUT.md`](docs/CODE_LAYOUT.md).
+
+## License
+
+GenosArc is licensed under Apache License 2.0. The exact copyright holder and
+year must be inserted in the release notice before publication. Third-party
+model and dependency terms are documented separately. See
+[`PROJECT_CONFIRMATIONS.md`](PROJECT_CONFIRMATIONS.md).
