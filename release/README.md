@@ -28,6 +28,22 @@ waits 30 seconds, sends KILL to survivors, and leaves failure records for
 diagnosis. Run `monitor_acceptance.sh` from a separate shell when live output is
 needed; the submitted Muxi command must not append `tail -f`.
 
+Before the full acceptance run, `run_rc3_fault_gate.sh` exercises five bounded
+failure paths on one eight-GPU Muxi node: an invalid model path, a nine-GPU
+requirement on the eight-GPU node, a simulated stuck GPU API, a stalled model
+load, and a stalled worker after its first wave. The gate passes only when all
+five cases terminate nonzero with the expected reason and the supervised
+process group is reaped.
+
+Run the fault gate as a foreground one-node Muxi command before acceptance:
+
+```bash
+exec env \
+  OUT_ROOT=/absolute/path/to/new-fault-gate-output \
+  WHEEL=/absolute/path/to/genosarc-1.0.0rc3-py3-none-any.whl \
+  /absolute/path/to/release/muxi_acceptance_27mb/run_rc3_fault_gate.sh
+```
+
 Submit the acceptance runner as the foreground command:
 
 ```bash

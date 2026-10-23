@@ -41,6 +41,7 @@ class CliClusterVerifyTest(unittest.TestCase):
         worker = (root / "cluster/muxi_60x8/run_one_chunk.sh").read_text()
         acceptance = (root / "release/muxi_acceptance_27mb/run_muxi_acceptance_27mb.sh").read_text()
         job = (root / "release/muxi_acceptance_27mb/run_muxi_acceptance_job.sh").read_text()
+        fault_gate = (root / "release/muxi_acceptance_27mb/run_rc3_fault_gate.sh").read_text()
         self.assertIn('CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"', runtime)
         self.assertIn("PHASE_STARTUP_TIMEOUT_SECONDS", worker)
         self.assertIn("VERIFY_TIMEOUT_SECONDS", worker)
@@ -51,6 +52,14 @@ class CliClusterVerifyTest(unittest.TestCase):
         self.assertIn('safe.directory="${REPO_ROOT}"', acceptance)
         self.assertIn("ACCEPTANCE_TOTAL_TIMEOUT_SECONDS", job)
         self.assertIn("terminate_child_group", job)
+        for case in (
+            "wrong_model_path",
+            "insufficient_gpu_count",
+            "gpu_api_hang",
+            "model_load_hang",
+            "wave_midrun_hang",
+        ):
+            self.assertIn(case, fault_gate)
 
     def test_fai_slice_across_lines(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

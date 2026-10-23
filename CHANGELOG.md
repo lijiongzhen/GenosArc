@@ -10,6 +10,8 @@
   deadline and TERM-to-KILL process-group cleanup.
 - Separated live monitoring from the submitted job command so a trailing
   `tail -f` cannot keep a completed allocation alive.
+- Added a five-case Muxi fault gate for invalid model paths, insufficient GPU
+  visibility, and bounded GPU/model/wave hangs.
 - Kept all archive and coordinate-index schemas locked at v1.
 
 ## 1.0.0-rc2 - 2026-10-22
