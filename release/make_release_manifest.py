@@ -56,9 +56,9 @@ def main() -> int:
     parser.add_argument("--source-archive", required=True)
     parser.add_argument("--model-provenance", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--expected-tag", default="v1.0.0-rc2")
-    parser.add_argument("--expected-version", default="1.0.0rc2")
-    parser.add_argument("--expected-release", default="1.0.0-rc2")
+    parser.add_argument("--expected-tag", default="v1.0.0-rc3")
+    parser.add_argument("--expected-version", default="1.0.0rc3")
+    parser.add_argument("--expected-release", default="1.0.0-rc3")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()

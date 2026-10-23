@@ -42,6 +42,7 @@ from .archive_codec import (  # noqa: E402
 )
 from .archive_codec import load_raw_blobs  # noqa: E402
 from .fasta_codec import read_fasta_sample, reconstruct_full_fasta  # noqa: E402
+from .heartbeat import write_worker_heartbeat  # noqa: E402
 from .range_codec import load_codec_model, setup_deterministic, sha256_hex  # noqa: E402
 
 
@@ -117,11 +118,7 @@ def set_worker_gpu(args_dict: Dict[str, Any], gpu_id: str) -> None:
 
 def encode_worker(payload: Tuple[int, int, str, Dict[str, Any], List[Dict[str, Any]]]) -> Dict[str, Any]:
     worker_id, _local_rank, gpu_id, args_dict, items = payload
-    set_worker_gpu(args_dict, gpu_id)
     args = SimpleNamespace(**args_dict)
-    setup_deterministic(args.deterministic, args.strict_deterministic)
-    model, _, base_to_id, alphabet_ids = load_codec_model(model_args(args))
-
     encoded: List[Dict[str, Any]] = []
     total_acgt = 0
     total_predicted = 0
@@ -129,8 +126,17 @@ def encode_worker(payload: Tuple[int, int, str, Dict[str, Any], List[Dict[str, A
     total_quantized_nll = 0.0
     total_true_prob = 0.0
     start = time.time()
+    model = None
 
     try:
+        write_worker_heartbeat("encode", "worker_start", worker_id, gpu_id, 1)
+        set_worker_gpu(args_dict, gpu_id)
+        setup_deterministic(args.deterministic, args.strict_deterministic)
+        write_worker_heartbeat("encode", "gpu_ready", worker_id, gpu_id, 2)
+        write_worker_heartbeat("encode", "model_load_start", worker_id, gpu_id, 3)
+        model, _, base_to_id, alphabet_ids = load_codec_model(model_args(args))
+        write_worker_heartbeat("encode", "model_load_complete", worker_id, gpu_id, 4)
+
         serial = [item for item in items if not item["anchor"]]
         anchored = [item for item in items if item["anchor"]]
 
@@ -173,6 +179,14 @@ def encode_worker(payload: Tuple[int, int, str, Dict[str, Any], List[Dict[str, A
                 f"elapsed={time.time() - block_start:.1f}s",
                 flush=True,
             )
+            write_worker_heartbeat(
+                "encode",
+                "first_block_complete",
+                worker_id,
+                gpu_id,
+                5,
+                block_index=int(item["index"]),
+            )
 
         for wave_index, offset in enumerate(range(0, len(anchored), args.per_gpu_batch), start=1):
             wave_items = anchored[offset : offset + args.per_gpu_batch]
@@ -201,6 +215,17 @@ def encode_worker(payload: Tuple[int, int, str, Dict[str, Any], List[Dict[str, A
             total_float_nll += float(wave_stats["nll_float"])
             total_quantized_nll += float(wave_stats["nll_quantized"])
             total_true_prob += float(wave_stats["true_prob_sum"])
+            write_worker_heartbeat(
+                "encode",
+                "wave_complete",
+                worker_id,
+                gpu_id,
+                1000 + wave_index,
+                wave_index=wave_index,
+                wave_blocks=len(wave_items),
+                completed_blocks=len(encoded),
+                total_blocks=len(items),
+            )
             if wave_index % max(args.progress_every_waves, 1) == 0:
                 elapsed = time.time() - start
                 print(
@@ -211,10 +236,21 @@ def encode_worker(payload: Tuple[int, int, str, Dict[str, Any], List[Dict[str, A
                     f"wave_elapsed={time.time() - wave_start:.1f}s",
                     flush=True,
                 )
+    except BaseException as exc:
+        write_worker_heartbeat(
+            "encode", "worker_failed", worker_id, gpu_id, 2_000_000,
+            error_type=type(exc).__name__, error=str(exc)[:1000],
+        )
+        raise
     finally:
-        cleanup_model(model, args.device)
+        if model is not None:
+            cleanup_model(model, args.device)
 
     elapsed = time.time() - start
+    write_worker_heartbeat(
+        "encode", "worker_complete", worker_id, gpu_id, 3_000_000,
+        completed_blocks=len(encoded), total_blocks=len(items), elapsed_sec=elapsed,
+    )
     return {
         "worker_id": worker_id,
         "gpu_id": gpu_id,
@@ -234,18 +270,23 @@ def encode_worker(payload: Tuple[int, int, str, Dict[str, Any], List[Dict[str, A
 
 def decode_worker(payload: Tuple[int, int, str, Dict[str, Any], Dict[str, Any], List[Any]]) -> Dict[str, Any]:
     worker_id, _local_rank, gpu_id, args_dict, metadata, tasks = payload
-    set_worker_gpu(args_dict, gpu_id)
     args = SimpleNamespace(**args_dict)
-    setup_deterministic(args.deterministic, args.strict_deterministic)
-    model, _, base_to_id, alphabet_ids = load_codec_model(model_args(args))
-
     payloads: List[Tuple[int, bytes]] = []
     total_acgt = 0
     total_predicted = 0
     total_quantized_nll = 0.0
     start = time.time()
+    model = None
 
     try:
+        write_worker_heartbeat("decode", "worker_start", worker_id, gpu_id, 1)
+        set_worker_gpu(args_dict, gpu_id)
+        setup_deterministic(args.deterministic, args.strict_deterministic)
+        write_worker_heartbeat("decode", "gpu_ready", worker_id, gpu_id, 2)
+        write_worker_heartbeat("decode", "model_load_start", worker_id, gpu_id, 3)
+        model, _, base_to_id, alphabet_ids = load_codec_model(model_args(args))
+        write_worker_heartbeat("decode", "model_load_complete", worker_id, gpu_id, 4)
+
         serial = [task for task in tasks if not task[1]]
         anchored = [task for task in tasks if task[1]]
 
@@ -276,6 +317,14 @@ def decode_worker(payload: Tuple[int, int, str, Dict[str, Any], Dict[str, Any], 
                 f"elapsed={time.time() - block_start:.1f}s",
                 flush=True,
             )
+            write_worker_heartbeat(
+                "decode",
+                "first_block_complete",
+                worker_id,
+                gpu_id,
+                5,
+                block_index=int(block["index"]),
+            )
 
         for wave_index, offset in enumerate(range(0, len(anchored), args.per_gpu_batch), start=1):
             wave_tasks = anchored[offset : offset + args.per_gpu_batch]
@@ -298,6 +347,17 @@ def decode_worker(payload: Tuple[int, int, str, Dict[str, Any], Dict[str, Any], 
             total_acgt += sum(len(payload_bytes) for _idx, payload_bytes in wave_payloads)
             total_predicted += int(wave_stats["predicted"])
             total_quantized_nll += float(wave_stats["nll_quantized"])
+            write_worker_heartbeat(
+                "decode",
+                "wave_complete",
+                worker_id,
+                gpu_id,
+                1000 + wave_index,
+                wave_index=wave_index,
+                wave_blocks=len(wave_tasks),
+                completed_blocks=len(payloads),
+                total_blocks=len(tasks),
+            )
             if wave_index % max(args.progress_every_waves, 1) == 0:
                 elapsed = time.time() - start
                 print(
@@ -308,10 +368,21 @@ def decode_worker(payload: Tuple[int, int, str, Dict[str, Any], Dict[str, Any], 
                     f"wave_elapsed={time.time() - wave_start:.1f}s",
                     flush=True,
                 )
+    except BaseException as exc:
+        write_worker_heartbeat(
+            "decode", "worker_failed", worker_id, gpu_id, 2_000_000,
+            error_type=type(exc).__name__, error=str(exc)[:1000],
+        )
+        raise
     finally:
-        cleanup_model(model, args.device)
+        if model is not None:
+            cleanup_model(model, args.device)
 
     elapsed = time.time() - start
+    write_worker_heartbeat(
+        "decode", "worker_complete", worker_id, gpu_id, 3_000_000,
+        completed_blocks=len(payloads), total_blocks=len(tasks), elapsed_sec=elapsed,
+    )
     return {
         "worker_id": worker_id,
         "gpu_id": gpu_id,

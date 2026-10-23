@@ -8,13 +8,17 @@ SOURCE_FASTA=${SOURCE_FASTA:?SOURCE_FASTA is required}
 CHUNK_ID=${CHUNK_ID:-${1:-}}
 GLOBAL_ABORT_FILE=${GLOBAL_ABORT_FILE:-${OUT_ROOT}/abort_requested.txt}
 CHUNK_TIMEOUT_SECONDS=${CHUNK_TIMEOUT_SECONDS:-14400}
+SLICE_TIMEOUT_SECONDS=${SLICE_TIMEOUT_SECONDS:-1800}
+VERIFY_TIMEOUT_SECONDS=${VERIFY_TIMEOUT_SECONDS:-300}
+INDEX_TIMEOUT_SECONDS=${INDEX_TIMEOUT_SECONDS:-300}
 PHASE_STARTUP_TIMEOUT_SECONDS=${PHASE_STARTUP_TIMEOUT_SECONDS:-1800}
 STALL_TIMEOUT_SECONDS=${STALL_TIMEOUT_SECONDS:-1800}
 WATCHDOG_POLL_SECONDS=${WATCHDOG_POLL_SECONDS:-10}
-KILL_GRACE_SECONDS=${KILL_GRACE_SECONDS:-60}
+KILL_GRACE_SECONDS=${KILL_GRACE_SECONDS:-30}
 ABORT_KILL_GRACE_SECONDS=${ABORT_KILL_GRACE_SECONDS:-10}
 GPU_IDS=${GPU_IDS:-0,1,2,3,4,5,6,7}
 WORKERS=${WORKERS:-8}
+SUPERVISOR_STATE_FILE=${SUPERVISOR_STATE_FILE:-}
 
 [[ "${CHUNK_ID}" =~ ^[0-9]+$ ]] || { echo "[FAIL] integer CHUNK_ID required"; exit 2; }
 manifest=${OUT_ROOT}/chunk_manifest.tsv
@@ -39,6 +43,21 @@ request_abort() {
     } > "${GLOBAL_ABORT_FILE}" ) 2>/dev/null || true
 }
 
+write_supervisor_state() {
+    local phase=$1
+    [[ -n "${SUPERVISOR_STATE_FILE}" ]] || return 0
+    local temporary=${SUPERVISOR_STATE_FILE}.tmp.$$
+    {
+        echo "status=RUNNING"
+        echo "phase=${phase}"
+        echo "host=$(hostname)"
+        echo "pid=$$"
+        echo "chunk_id=${CHUNK_ID}"
+        echo "updated_at=$(date '+%F %T %Z')"
+    } > "${temporary}"
+    mv "${temporary}" "${SUPERVISOR_STATE_FILE}"
+}
+
 run_pid=""
 watchdog_pid=""
 LAST_RUN_FAILURE=""
@@ -54,23 +73,58 @@ trap cleanup EXIT
 
 run_watched() {
     local phase=$1
-    local readiness_pattern=""
+    local structured_heartbeat=0
+    local heartbeat_dir=""
+    local hard_timeout=${CHUNK_TIMEOUT_SECONDS}
     case "${phase}" in
-        compress) readiness_pattern="[MGPU_ENCODE_WAVE]" ;;
-        decompress) readiness_pattern="[MGPU_DECODE_WAVE]" ;;
+        slice) hard_timeout=${SLICE_TIMEOUT_SECONDS} ;;
+        compress|decompress)
+            structured_heartbeat=1
+            heartbeat_dir=${CASE_DIR}/heartbeats/${phase}
+            if [[ -d "${heartbeat_dir}" ]] \
+                && find "${heartbeat_dir}" -maxdepth 1 -name 'worker_*.json' -type f -print -quit \
+                    | grep -q .; then
+                LAST_RUN_FAILURE=stale_heartbeat_directory
+                echo "[WATCHDOG] phase=${phase} stale_heartbeat_directory=${heartbeat_dir}" | tee -a "${LOG}"
+                return 2
+            fi
+            mkdir -p "${heartbeat_dir}"
+            ;;
+        verify_structure) hard_timeout=${VERIFY_TIMEOUT_SECONDS} ;;
+        build_index) hard_timeout=${INDEX_TIMEOUT_SECONDS} ;;
     esac
     local watchdog_reason_file=${CASE_DIR}/.${phase}.watchdog_reason
     rm -f "${watchdog_reason_file}"
     shift
+    case "${phase}" in
+        slice) write_supervisor_state PREPARING ;;
+        compress) write_supervisor_state ENCODING ;;
+        decompress) write_supervisor_state DECODING ;;
+        verify_structure) write_supervisor_state VERIFYING ;;
+        build_index) write_supervisor_state INDEXING ;;
+    esac
     echo "[PHASE START] phase=${phase} chunk=${CHUNK_ID} time=$(date '+%F %T %Z')" | tee -a "${LOG}"
-    setsid timeout --signal=TERM --kill-after="${KILL_GRACE_SECONDS}" \
-        "${CHUNK_TIMEOUT_SECONDS}" "$@" >> "${LOG}" 2>&1 &
+    if (( structured_heartbeat == 1 )); then
+        setsid timeout --signal=TERM --kill-after="${KILL_GRACE_SECONDS}" \
+            "${hard_timeout}" env GENOSARC_HEARTBEAT_DIR="${heartbeat_dir}" \
+            "$@" >> "${LOG}" 2>&1 &
+    else
+        setsid timeout --signal=TERM --kill-after="${KILL_GRACE_SECONDS}" \
+            "${hard_timeout}" "$@" >> "${LOG}" 2>&1 &
+    fi
     run_pid=$!
     (
+        declare -A heartbeat_signatures=()
+        declare -A heartbeat_last_change=()
+        declare -A heartbeat_completed=()
         signature=$(stat -c '%s:%Y' "${LOG}" 2>/dev/null || echo missing)
         last_progress=${SECONDS}
         phase_started=${SECONDS}
         ready=0
+        for ((worker_id = 0; worker_id < WORKERS; worker_id++)); do
+            heartbeat_last_change[${worker_id}]=${SECONDS}
+            heartbeat_completed[${worker_id}]=0
+        done
         while kill -0 "${run_pid}" >/dev/null 2>&1; do
             sleep "${WATCHDOG_POLL_SECONDS}"
             if [[ -f "${GLOBAL_ABORT_FILE}" ]]; then
@@ -80,30 +134,73 @@ run_watched() {
                 kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
                 exit 99
             fi
-            if [[ -n "${readiness_pattern}" && ${ready} -eq 0 ]]; then
-                if grep -Fq "${readiness_pattern}" "${LOG}"; then
+
+            if (( structured_heartbeat == 1 )); then
+                ready_count=0
+                failed_worker=""
+                stalled_worker=""
+                for ((worker_id = 0; worker_id < WORKERS; worker_id++)); do
+                    heartbeat_file=$(printf '%s/worker_%03d.json' "${heartbeat_dir}" "${worker_id}")
+                    [[ -f "${heartbeat_file}" ]] || continue
+                    current_signature=$(sha256sum "${heartbeat_file}" 2>/dev/null | awk '{print $1}')
+                    if [[ -n "${current_signature}" \
+                        && "${current_signature}" != "${heartbeat_signatures[${worker_id}]:-}" ]]; then
+                        heartbeat_signatures[${worker_id}]=${current_signature}
+                        heartbeat_last_change[${worker_id}]=${SECONDS}
+                    fi
+                    event=$(awk -F '"' '$2 == "event" {print $4; exit}' "${heartbeat_file}")
+                    case "${event}" in
+                        wave_complete|worker_complete) ((ready_count += 1)) ;;
+                    esac
+                    if [[ "${event}" == worker_complete ]]; then
+                        heartbeat_completed[${worker_id}]=1
+                    elif [[ "${event}" == worker_failed ]]; then
+                        failed_worker=${worker_id}
+                    elif (( ready == 1 \
+                        && SECONDS - heartbeat_last_change[${worker_id}] >= STALL_TIMEOUT_SECONDS )); then
+                        stalled_worker=${worker_id}
+                    fi
+                done
+                if [[ -n "${failed_worker}" ]]; then
+                    echo "worker_${failed_worker}_reported_failure" > "${watchdog_reason_file}"
+                    echo "[WATCHDOG] phase=${phase} worker=${failed_worker} event=worker_failed" >> "${LOG}"
+                    kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
+                    sleep "${KILL_GRACE_SECONDS}"
+                    kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
+                    exit 1
+                fi
+                if (( ready == 0 && ready_count >= WORKERS )); then
                     ready=1
-                    echo "[WATCHDOG READY] phase=${phase} marker=${readiness_pattern}" >> "${LOG}"
-                elif (( SECONDS - phase_started >= PHASE_STARTUP_TIMEOUT_SECONDS )); then
+                    echo "[WATCHDOG READY] phase=${phase} heartbeats=${ready_count}/${WORKERS}" >> "${LOG}"
+                elif (( ready == 0 && SECONDS - phase_started >= PHASE_STARTUP_TIMEOUT_SECONDS )); then
                     echo startup_timeout > "${watchdog_reason_file}"
-                    echo "[WATCHDOG] phase=${phase} first_wave_timeout=${PHASE_STARTUP_TIMEOUT_SECONDS}s" >> "${LOG}"
+                    echo "[WATCHDOG] phase=${phase} first_wave_timeout=${PHASE_STARTUP_TIMEOUT_SECONDS}s heartbeats=${ready_count}/${WORKERS}" >> "${LOG}"
                     kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
                     sleep "${KILL_GRACE_SECONDS}"
                     kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
                     exit 125
                 fi
-            fi
-            current=$(stat -c '%s:%Y' "${LOG}" 2>/dev/null || echo missing)
-            if [[ "${current}" != "${signature}" ]]; then
-                signature=${current}
-                last_progress=${SECONDS}
-            elif (( SECONDS - last_progress >= STALL_TIMEOUT_SECONDS )); then
-                echo no_progress_timeout > "${watchdog_reason_file}"
-                echo "[WATCHDOG] phase=${phase} stalled=${STALL_TIMEOUT_SECONDS}s" >> "${LOG}"
-                kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
-                sleep "${KILL_GRACE_SECONDS}"
-                kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
-                exit 124
+                if [[ -n "${stalled_worker}" ]]; then
+                    echo "worker_${stalled_worker}_no_progress_timeout" > "${watchdog_reason_file}"
+                    echo "[WATCHDOG] phase=${phase} worker=${stalled_worker} stalled=${STALL_TIMEOUT_SECONDS}s" >> "${LOG}"
+                    kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
+                    sleep "${KILL_GRACE_SECONDS}"
+                    kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
+                    exit 124
+                fi
+            else
+                current=$(stat -c '%s:%Y' "${LOG}" 2>/dev/null || echo missing)
+                if [[ "${current}" != "${signature}" ]]; then
+                    signature=${current}
+                    last_progress=${SECONDS}
+                elif (( SECONDS - last_progress >= STALL_TIMEOUT_SECONDS )); then
+                    echo no_progress_timeout > "${watchdog_reason_file}"
+                    echo "[WATCHDOG] phase=${phase} stalled=${STALL_TIMEOUT_SECONDS}s" >> "${LOG}"
+                    kill -TERM -- "-${run_pid}" >/dev/null 2>&1 || true
+                    sleep "${KILL_GRACE_SECONDS}"
+                    kill -KILL -- "-${run_pid}" >/dev/null 2>&1 || true
+                    exit 124
+                fi
             fi
         done
     ) &
@@ -118,7 +215,11 @@ run_watched() {
     if [[ -f "${watchdog_reason_file}" ]]; then
         LAST_RUN_FAILURE=$(<"${watchdog_reason_file}")
         rm -f "${watchdog_reason_file}"
-        status=124
+        case "${LAST_RUN_FAILURE}" in
+            global_abort) status=99 ;;
+            worker_*_reported_failure) status=1 ;;
+            *) status=124 ;;
+        esac
     elif (( status == 124 )); then
         LAST_RUN_FAILURE=phase_hard_timeout
     fi

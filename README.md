@@ -5,7 +5,7 @@ the public Genos-1.2B genomic language model into integer CDFs and range-coded
 payloads. This repository is the publication-oriented extraction of the code
 used for the GigaScience Technical Note experiments.
 
-The repository is currently the `1.0.0-rc2` release candidate. It contains the
+The repository is currently the `1.0.0-rc3` release candidate. It contains the
 frozen whole-file codec, coordinate-contiguous wave scheduler, complete-file
 verification, coordinate indexes, indexed region extraction, and a generic
 60-rank x 8-GPU Muxi launcher.
@@ -109,7 +109,7 @@ genosarc roundtrip \
 ```
 
 The generic publication launcher is under `cluster/muxi_60x8/`. It invokes
-only an installed `genosarc 1.0.0-rc2` executable and rejects another version;
+only an installed `genosarc 1.0.0-rc3` executable and rejects another version;
 it never imports source files from this checkout or an experiment directory.
 
 The frozen-release builder and the single-node 27 Mb Muxi acceptance workflow

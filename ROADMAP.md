@@ -1,6 +1,6 @@
 # Publication roadmap
 
-The repository and v1 formats are frozen. The `v1.0.0rc2` code now includes
+The repository and v1 formats are frozen. The `v1.0.0rc3` code now includes
 separate compression/decompression commands, complete verification, indexed
 region extraction, and installed-CLI-only Muxi orchestration. Remaining release
 and evidence tasks are:

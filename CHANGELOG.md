@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0-rc3 - 2026-10-23
+
+- Added atomic per-worker lifecycle heartbeats for GPU setup, model loading,
+  first-block processing, every completed wave, worker completion, and failure.
+- Changed encode/decode no-progress detection from log activity to heartbeat
+  advancement measured with each node's monotonic shell clock.
+- Added a foreground Muxi acceptance entry point with a three-hour whole-job
+  deadline and TERM-to-KILL process-group cleanup.
+- Separated live monitoring from the submitted job command so a trailing
+  `tail -f` cannot keep a completed allocation alive.
+- Kept all archive and coordinate-index schemas locked at v1.
+
 ## 1.0.0-rc2 - 2026-10-22
 
 - Added bounded startup, installation, first-wave, no-progress, and total-run

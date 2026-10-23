@@ -31,23 +31,26 @@ class CliClusterVerifyTest(unittest.TestCase):
             ("genosarc.acceptance", "main"),
         )
 
-    def test_rc2_release_version(self) -> None:
-        self.assertEqual(__version__, "1.0.0rc2")
-        self.assertEqual(__release__, "1.0.0-rc2")
+    def test_rc3_release_version(self) -> None:
+        self.assertEqual(__version__, "1.0.0rc3")
+        self.assertEqual(__release__, "1.0.0-rc3")
 
     def test_muxi_launchers_include_bounded_startup_and_determinism(self) -> None:
         root = Path(__file__).resolve().parents[1]
         runtime = (root / "cluster/muxi_60x8/muxi_runtime_env.sh").read_text()
         worker = (root / "cluster/muxi_60x8/run_one_chunk.sh").read_text()
-        acceptance = (
-            root / "release/muxi_acceptance_27mb/run_muxi_acceptance_27mb.sh"
-        ).read_text()
+        acceptance = (root / "release/muxi_acceptance_27mb/run_muxi_acceptance_27mb.sh").read_text()
+        job = (root / "release/muxi_acceptance_27mb/run_muxi_acceptance_job.sh").read_text()
         self.assertIn('CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"', runtime)
         self.assertIn("PHASE_STARTUP_TIMEOUT_SECONDS", worker)
-        self.assertIn("[MGPU_ENCODE_WAVE]", worker)
-        self.assertIn("[MGPU_DECODE_WAVE]", worker)
+        self.assertIn("VERIFY_TIMEOUT_SECONDS", worker)
+        self.assertIn("INDEX_TIMEOUT_SECONDS", worker)
+        self.assertIn("GENOSARC_HEARTBEAT_DIR", worker)
+        self.assertIn("worker_*_reported_failure", worker)
         self.assertIn("ROUNDTRIP_TIMEOUT_SECONDS", acceptance)
         self.assertIn('safe.directory="${REPO_ROOT}"', acceptance)
+        self.assertIn("ACCEPTANCE_TOTAL_TIMEOUT_SECONDS", job)
+        self.assertIn("terminate_child_group", job)
 
     def test_fai_slice_across_lines(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

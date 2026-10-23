@@ -7,10 +7,12 @@ the exported tree, fingerprints the frozen model files, and writes a combined
 source hashes, schema lock, and model revision and asset-set fingerprint.
 
 The build is intentionally rejected when the checkout has tracked or untracked
-changes or when `HEAD` is not exactly tagged `v1.0.0-rc2`.
+changes or when `HEAD` is not exactly tagged `v1.0.0-rc3`.
 
-`muxi_acceptance_27mb/run_muxi_acceptance_27mb.sh` installs that wheel into a
-new venv which inherits only the platform-provided accelerator dependencies.
+`muxi_acceptance_27mb/run_muxi_acceptance_job.sh` is the foreground job entry
+point. It supervises the internal acceptance runner as a process group and
+installs that wheel into a new venv which inherits only the platform-provided
+accelerator dependencies.
 The test processes the first 27,000,000 bases of the frozen hg38 source on one
 eight-GPU Muxi node and requires byte-exact restoration, structural archive
 verification, and a valid coordinate index. Before execution it also requires
@@ -19,6 +21,28 @@ manifest.
 
 The acceptance runner records its current phase atomically and bounds every
 bootstrap operation. Encoding and decoding must reach their first completed
-wave within 30 minutes, subsequent log progress may not stop for 30 minutes,
-and the complete roundtrip is limited to three hours. A timeout terminates the
-child process group and leaves `acceptance_failure.txt` for diagnosis.
+wave within 30 minutes. Structured per-worker heartbeats must then advance at
+least every 30 minutes. The complete job, including installation and planning,
+is limited to three hours. A timeout sends TERM to the child process group,
+waits 30 seconds, sends KILL to survivors, and leaves failure records for
+diagnosis. Run `monitor_acceptance.sh` from a separate shell when live output is
+needed; the submitted Muxi command must not append `tail -f`.
+
+Submit the acceptance runner as the foreground command:
+
+```bash
+exec env \
+  OUT_ROOT=/absolute/path/to/new-acceptance-output \
+  WHEEL=/absolute/path/to/genosarc-1.0.0rc3-py3-none-any.whl \
+  RELEASE_MANIFEST=/absolute/path/to/release_manifest.json \
+  SOURCE_FASTA=/absolute/path/to/hg38.fa \
+  MODEL=/absolute/path/to/Genos-1.2B \
+  /absolute/path/to/release/muxi_acceptance_27mb/run_muxi_acceptance_job.sh
+```
+
+For live output, open a separate shell on a node that can see the output path:
+
+```bash
+OUT_ROOT=/absolute/path/to/new-acceptance-output \
+  /absolute/path/to/release/muxi_acceptance_27mb/monitor_acceptance.sh
+```

@@ -6,9 +6,9 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PYTHON_BIN=${PYTHON_BIN:-/usr/bin/python3}
 MODEL=${MODEL:?MODEL is required}
 OUTPUT_ROOT=${OUTPUT_ROOT:?OUTPUT_ROOT is required and must be new}
-RELEASE_TAG=${RELEASE_TAG:-v1.0.0-rc2}
-VERSION=${VERSION:-1.0.0rc2}
-RELEASE=${RELEASE:-1.0.0-rc2}
+RELEASE_TAG=${RELEASE_TAG:-v1.0.0-rc3}
+VERSION=${VERSION:-1.0.0rc3}
+RELEASE=${RELEASE:-1.0.0-rc3}
 
 [[ -d "${REPO_ROOT}/.git" ]] || { echo "[FAIL] ${REPO_ROOT} is not an independent Git repository"; exit 2; }
 [[ -d "${MODEL}" ]] || { echo "[FAIL] model directory not found: ${MODEL}"; exit 2; }
