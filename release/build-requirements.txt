@@ -1,0 +1,4 @@
+# Exact tools used to build the private rc4 release artifacts.
+pip==26.2.2
+setuptools==84.2.1
+wheel==0.48.0

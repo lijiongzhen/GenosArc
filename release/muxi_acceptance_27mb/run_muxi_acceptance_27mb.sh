@@ -25,12 +25,14 @@ SOURCE_FASTA=${SOURCE_FASTA:-}
 EXPECTED_SOURCE_SHA256=${EXPECTED_SOURCE_SHA256:-ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce}
 MODEL=${MODEL:-}
 BASE_PYTHON=${BASE_PYTHON:-python}
+RUNTIME_REQUIREMENTS=${RUNTIME_REQUIREMENTS:-${REPO_ROOT}/environments/muxi-c550-rc4-requirements.txt}
 CHUNK_TIMEOUT_SECONDS=${CHUNK_TIMEOUT_SECONDS:-10800}
 PHASE_STARTUP_TIMEOUT_SECONDS=${PHASE_STARTUP_TIMEOUT_SECONDS:-1800}
 STALL_TIMEOUT_SECONDS=${STALL_TIMEOUT_SECONDS:-1800}
 ROUNDTRIP_TIMEOUT_SECONDS=${ROUNDTRIP_TIMEOUT_SECONDS:-10800}
 TERMINATION_GRACE_SECONDS=${TERMINATION_GRACE_SECONDS:-30}
 BOOTSTRAP_TIMEOUT_SECONDS=${BOOTSTRAP_TIMEOUT_SECONDS:-600}
+RUNTIME_INSTALL_TIMEOUT_SECONDS=${RUNTIME_INSTALL_TIMEOUT_SECONDS:-1800}
 
 failure_phase=STARTING
 write_state() {
@@ -83,6 +85,9 @@ begin_phase VALIDATING_INPUTS
 [[ -f "${RELEASE_MANIFEST}" ]] || { echo "[FAIL] release manifest not found: ${RELEASE_MANIFEST}"; exit 2; }
 [[ -f "${SOURCE_FASTA}" ]] || { echo "[FAIL] FASTA not found: ${SOURCE_FASTA}"; exit 2; }
 [[ -d "${MODEL}" ]] || { echo "[FAIL] model not found: ${MODEL}"; exit 2; }
+[[ -f "${RUNTIME_REQUIREMENTS}" ]] || {
+    echo "[FAIL] runtime requirements not found: ${RUNTIME_REQUIREMENTS}"; exit 2;
+}
 command -v "${BASE_PYTHON}" >/dev/null 2>&1 || { echo "[FAIL] Python not found: ${BASE_PYTHON}"; exit 2; }
 [[ -d "${REPO_ROOT}/.git" ]] || { echo "[FAIL] acceptance runner is not in a Git checkout"; exit 2; }
 
@@ -95,6 +100,13 @@ checkout_commit=$(timeout 30 git -c safe.directory="${REPO_ROOT}" \
 [[ "${checkout_commit}" == "${release_commit}" ]] || {
     echo "[FAIL] checkout commit ${checkout_commit} != release commit ${release_commit}"; exit 2;
 }
+manifest_runtime_sha=$(timeout 30 "${BASE_PYTHON}" -c \
+    'import json,sys; print(json.load(open(sys.argv[1]))["runtime_environment"]["requirements_sha256"])' \
+    "${RELEASE_MANIFEST}")
+observed_runtime_sha=$(sha256sum "${RUNTIME_REQUIREMENTS}" | awk '{print $1}')
+[[ "${observed_runtime_sha}" == "${manifest_runtime_sha}" ]] || {
+    echo "[FAIL] runtime requirements SHA256 mismatch"; exit 2;
+}
 checkout_status=$(timeout 30 git -c safe.directory="${REPO_ROOT}" \
     -C "${REPO_ROOT}" status --porcelain=v1 --untracked-files=all)
 [[ -z "${checkout_status}" ]] || { echo "[FAIL] acceptance runner checkout is not clean"; exit 2; }
@@ -104,24 +116,45 @@ checkout_status=$(timeout 30 git -c safe.directory="${REPO_ROOT}" \
 )
 cp "${RELEASE_MANIFEST}" "${OUT_ROOT}/release_manifest.json"
 cp "${WHEEL}.sha256" "${OUT_ROOT}/"
+cp "${RUNTIME_REQUIREMENTS}" "${OUT_ROOT}/runtime_requirements.txt"
 
 begin_phase INSTALLING
 timeout --signal=TERM --kill-after=30 "${BOOTSTRAP_TIMEOUT_SECONDS}" \
     "${BASE_PYTHON}" -m venv --system-site-packages "${OUT_ROOT}/venv"
 GENOSARC_BIN=${OUT_ROOT}/venv/bin/genosarc
+timeout --signal=TERM --kill-after=30 "${RUNTIME_INSTALL_TIMEOUT_SECONDS}" \
+    "${OUT_ROOT}/venv/bin/python" -m pip install --disable-pip-version-check \
+    --requirement "${RUNTIME_REQUIREMENTS}" \
+    > "${OUT_ROOT}/logs/runtime_install.log" 2>&1
 timeout --signal=TERM --kill-after=30 "${BOOTSTRAP_TIMEOUT_SECONDS}" \
     "${OUT_ROOT}/venv/bin/python" -m pip install --no-deps "${WHEEL}" \
     > "${OUT_ROOT}/logs/wheel_install.log" 2>&1
 version=$(timeout 60 "${GENOSARC_BIN}" --version)
-[[ "${version}" == "genosarc 1.0.0-rc3" ]] || {
+[[ "${version}" == "genosarc 1.0.0-rc4" ]] || {
     echo "[FAIL] unexpected installed version: ${version}"; exit 2;
 }
+timeout 120 "${OUT_ROOT}/venv/bin/python" - "${RUNTIME_REQUIREMENTS}" <<'PY'
+import importlib.metadata
+import pathlib
+import sys
+
+for raw in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    line = raw.strip()
+    if not line or line.startswith("#"):
+        continue
+    name, expected = line.split("==", 1)
+    observed = importlib.metadata.version(name)
+    if observed != expected:
+        raise SystemExit(f"runtime package {name}=={expected} required, observed {observed}")
+PY
 timeout 120 "${OUT_ROOT}/venv/bin/python" -m pip freeze \
     > "${OUT_ROOT}/installed_packages.txt"
 
 begin_phase GPU_PREFLIGHT
 timeout --signal=TERM --kill-after=30 600 \
     "${GENOSARC_BIN}" check-runtime --expected-gpus 8 \
+    --requirements "${RUNTIME_REQUIREMENTS}" \
+    --output "${OUT_ROOT}/runtime_report.json" \
     > "${OUT_ROOT}/logs/runtime_check.log" 2>&1
 
 begin_phase PREPARING

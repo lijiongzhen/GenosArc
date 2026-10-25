@@ -5,9 +5,12 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.metadata as importlib_metadata
 import json
 import os
+import platform
 import socket
+import sys
 import time
 from importlib.resources import files
 from pathlib import Path
@@ -348,6 +351,8 @@ def runtime_check_main() -> int:
     )
     parser.add_argument("--expected-gpus", type=int, default=8)
     parser.add_argument("--require-name", default="MetaX,C550")
+    parser.add_argument("--requirements")
+    parser.add_argument("--output")
     args = parser.parse_args()
     started = time.monotonic()
 
@@ -370,9 +375,11 @@ def runtime_check_main() -> int:
     if count != args.expected_gpus:
         raise SystemExit(f"expected {args.expected_gpus} visible GPUs, observed {count}")
     accepted = [item for item in args.require_name.split(",") if item]
+    gpu_names = []
     for gpu in range(count):
         checkpoint("gpu_begin", gpu=gpu)
         name = torch.cuda.get_device_name(gpu)
+        gpu_names.append(name)
         if accepted and not any(token in name for token in accepted):
             raise SystemExit(f"GPU {gpu} has unexpected name: {name}")
         torch.cuda.set_device(gpu)
@@ -380,6 +387,76 @@ def runtime_check_main() -> int:
         observed = tensor.cpu().item()
         torch.cuda.synchronize()
         checkpoint("gpu_ok", gpu=gpu, name=repr(name), value=observed)
+    package_versions = {}
+    for distribution in (
+        "Brotli",
+        "filelock",
+        "huggingface-hub",
+        "jsonschema",
+        "numpy",
+        "pip",
+        "safetensors",
+        "setuptools",
+        "tokenizers",
+        "transformers",
+        "wheel",
+    ):
+        try:
+            package_versions[distribution] = importlib_metadata.version(distribution)
+        except importlib_metadata.PackageNotFoundError:
+            package_versions[distribution] = None
+    locked_versions = {}
+    lock_mismatches = {}
+    if args.requirements:
+        requirements_path = Path(args.requirements).resolve()
+        if not requirements_path.is_file():
+            raise SystemExit(f"requirements file is absent: {requirements_path}")
+        for raw in requirements_path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            name, expected = line.split("==", 1)
+            try:
+                observed = importlib_metadata.version(name)
+            except importlib_metadata.PackageNotFoundError:
+                observed = None
+            locked_versions[name] = {"expected": expected, "observed": observed}
+            if observed != expected:
+                lock_mismatches[name] = {"expected": expected, "observed": observed}
+    report = {
+        "format": "genosarc-runtime-report-v1",
+        "host": socket.gethostname(),
+        "platform": platform.platform(),
+        "python": sys.version,
+        "genosarc_version": __version__,
+        "genosarc_release": __release__,
+        "torch": {
+            "version": torch.__version__,
+            "cuda_compatibility": getattr(torch.version, "cuda", None),
+        },
+        "gpus": {"count": count, "names": gpu_names},
+        "packages": package_versions,
+        "requirements": {
+            "path": str(Path(args.requirements).resolve()) if args.requirements else None,
+            "versions": locked_versions,
+            "mismatches": lock_mismatches,
+        },
+        "determinism_environment": {
+            name: os.environ.get(name)
+            for name in (
+                "ATTN_IMPLEMENTATION",
+                "CUBLAS_WORKSPACE_CONFIG",
+                "CUDA_DEVICE_MAX_CONNECTIONS",
+                "NVIDIA_TF32_OVERRIDE",
+                "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE",
+            )
+        },
+    }
+    if args.output:
+        atomic_json(Path(args.output), report)
+        checkpoint("report_written", output=args.output)
+    if lock_mismatches:
+        raise SystemExit(f"runtime requirements mismatch: {lock_mismatches}")
     checkpoint("complete", gpus=count)
     return 0
 

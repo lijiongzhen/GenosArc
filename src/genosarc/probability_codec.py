@@ -30,6 +30,13 @@ import numpy as np
 
 
 BASES = "ACGTN"
+PINNED_MODEL_REVISION = "7774c6bff2af54869436ffa02ef51e944ebbb8a8"
+PINNED_MODEL_METADATA_SHA256 = {
+    "config.json": "00489299f54387179d489e256f5ab65e7923b9e80e11986a63c329f49af7e0aa",
+    "special_tokens_map.json": "55b06e258013887ea8f25b3ee2c56216d28785c875cfa2c16b78b89abc2c0a56",
+    "tokenizer.json": "fc01d967ff1a8fd89a329e9bd565abe79743ab4c063ac82ce9ec3e73199e697e",
+    "tokenizer_config.json": "d1da729e0b71e3ba18723f5d4191fb985cfd5db7f83126a7ac64ec0cd87fee91",
+}
 
 
 @dataclass
@@ -303,6 +310,22 @@ def infer_base_token_ids(tokenizer, alphabet: str) -> Dict[str, int]:
 
 
 def load_model_and_tokenizer(args: argparse.Namespace):
+    model_path = Path(args.model).expanduser().resolve()
+    if not model_path.is_dir():
+        raise FileNotFoundError(
+            f"model must be an existing local directory: {model_path}"
+        )
+    for name, expected_sha256 in PINNED_MODEL_METADATA_SHA256.items():
+        path = model_path / name
+        if not path.is_file():
+            raise FileNotFoundError(f"required frozen model metadata is absent: {path}")
+        observed_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+        if observed_sha256 != expected_sha256:
+            raise ValueError(
+                f"frozen model metadata SHA256 mismatch for {name}: "
+                f"{observed_sha256} != {expected_sha256}"
+            )
+
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -310,19 +333,24 @@ def load_model_and_tokenizer(args: argparse.Namespace):
         "ATTN_IMPLEMENTATION"
     )
     tokenizer = AutoTokenizer.from_pretrained(
-        args.model,
+        str(model_path),
+        revision=PINNED_MODEL_REVISION,
         trust_remote_code=args.trust_remote_code,
+        local_files_only=True,
     )
     model_kwargs = {
         "torch_dtype": dtype_from_arg(args.dtype),
         "trust_remote_code": args.trust_remote_code,
+        "local_files_only": True,
         "device_map": None,
     }
     if attn_implementation:
         model_kwargs["attn_implementation"] = attn_implementation
         print(f"[MODEL_LOAD] attn_implementation={attn_implementation}", file=sys.stderr)
     try:
-        model = AutoModelForCausalLM.from_pretrained(args.model, **model_kwargs)
+        model = AutoModelForCausalLM.from_pretrained(
+            str(model_path), revision=PINNED_MODEL_REVISION, **model_kwargs
+        )
     except TypeError as exc:
         if "attn_implementation" not in model_kwargs or "attn_implementation" not in str(exc):
             raise
@@ -331,7 +359,9 @@ def load_model_and_tokenizer(args: argparse.Namespace):
             file=sys.stderr,
         )
         model_kwargs.pop("attn_implementation", None)
-        model = AutoModelForCausalLM.from_pretrained(args.model, **model_kwargs)
+        model = AutoModelForCausalLM.from_pretrained(
+            str(model_path), revision=PINNED_MODEL_REVISION, **model_kwargs
+        )
     model.eval()
     if args.device == "cuda":
         if not torch.cuda.is_available():

@@ -6,13 +6,28 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PYTHON_BIN=${PYTHON_BIN:-/usr/bin/python3}
 MODEL=${MODEL:?MODEL is required}
 OUTPUT_ROOT=${OUTPUT_ROOT:?OUTPUT_ROOT is required and must be new}
-RELEASE_TAG=${RELEASE_TAG:-v1.0.0-rc3}
-VERSION=${VERSION:-1.0.0rc3}
-RELEASE=${RELEASE:-1.0.0-rc3}
+RELEASE_TAG=${RELEASE_TAG:-v1.0.0-rc4}
+VERSION=${VERSION:-1.0.0rc4}
+RELEASE=${RELEASE:-1.0.0-rc4}
 
 [[ -d "${REPO_ROOT}/.git" ]] || { echo "[FAIL] ${REPO_ROOT} is not an independent Git repository"; exit 2; }
 [[ -d "${MODEL}" ]] || { echo "[FAIL] model directory not found: ${MODEL}"; exit 2; }
 [[ -x "${PYTHON_BIN}" ]] || { echo "[FAIL] Python not executable: ${PYTHON_BIN}"; exit 2; }
+"${PYTHON_BIN}" - "${REPO_ROOT}/release/build-requirements.txt" <<'PY'
+import importlib.metadata
+import pathlib
+import sys
+
+requirements = pathlib.Path(sys.argv[1])
+for raw in requirements.read_text(encoding="utf-8").splitlines():
+    line = raw.strip()
+    if not line or line.startswith("#"):
+        continue
+    name, expected = line.split("==", 1)
+    observed = importlib.metadata.version(name)
+    if observed != expected:
+        raise SystemExit(f"[FAIL] build tool {name}=={expected} required, observed {observed}")
+PY
 [[ -z "$(git -C "${REPO_ROOT}" status --porcelain=v1 --untracked-files=all)" ]] || {
     echo "[FAIL] worktree must be clean before a frozen release build"; exit 2;
 }

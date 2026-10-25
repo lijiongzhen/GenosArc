@@ -5,7 +5,7 @@ the public Genos-1.2B genomic language model into integer CDFs and range-coded
 payloads. This repository is the publication-oriented extraction of the code
 used for the GigaScience Technical Note experiments.
 
-The repository is currently the `1.0.0-rc3` release candidate. It contains the
+The repository is currently preparing the `1.0.0-rc4` release candidate. It contains the
 frozen whole-file codec, coordinate-contiguous wave scheduler, complete-file
 verification, coordinate indexes, indexed region extraction, and a generic
 60-rank x 8-GPU Muxi launcher.
@@ -52,16 +52,23 @@ statements rather than replacing either one.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e .
+python -m pip install --requirement environments/muxi-c550-rc4-requirements.txt
+python -m pip install --no-deps -e .
 ```
 
 Install the PyTorch build appropriate for the target accelerator separately.
 The supported v1 environment uses a MetaX-provided PyTorch build on C550.
+Publication runs then install the task-local packages from
+`environments/muxi-c550-rc4-requirements.txt`; the lock intentionally does not
+replace the vendor PyTorch stack. Compression and decompression accept only a
+local Genos-1.2B directory whose frozen metadata hashes match the release.
 
-The repository is not yet published on GitHub or PyPI. Once released, users
-will be able to install it from the GitHub tag or, if the PyPI release is
-approved, with `python -m pip install genosarc`. The `.gfarcb` suffix identifies
-archives created by GenosArc; it is not a software download format. See
+The canonical repository is <https://github.com/lijiongzhen/GenosArc>. It is
+private while the release-candidate experiments are completed and will be
+made public before manuscript submission. Authorized users can install a
+tagged release candidate from GitHub; PyPI publication remains undecided. The
+`.gfarcb` suffix identifies archives created by GenosArc; it is not a software
+download format. See
 [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for the current and planned
 installation paths.
 
@@ -109,7 +116,7 @@ genosarc roundtrip \
 ```
 
 The generic publication launcher is under `cluster/muxi_60x8/`. It invokes
-only an installed `genosarc 1.0.0-rc3` executable and rejects another version;
+only an installed `genosarc 1.0.0-rc4` executable and rejects another version;
 it never imports source files from this checkout or an experiment directory.
 
 The frozen-release builder and the single-node 27 Mb Muxi acceptance workflow
@@ -133,7 +140,14 @@ in [`docs/CODE_LAYOUT.md`](docs/CODE_LAYOUT.md).
 
 ## License
 
-GenosArc is licensed under Apache License 2.0. The exact copyright holder and
-year must be inserted in the release notice before publication. Third-party
-model and dependency terms are documented separately. See
+GenosArc is licensed under Apache License 2.0. The first planned public-release
+year is 2026, but the exact legal copyright holder must be confirmed before
+the repository is made public. Third-party model and dependency terms are
+documented separately. See
 [`PROJECT_CONFIRMATIONS.md`](PROJECT_CONFIRMATIONS.md).
+
+## Maintainer
+
+The initial repository maintainer is Jiongzhen Li
+(<lijiongzhen@genomics.cn>, GitHub `lijiongzhen`). The complete software-author
+and article-author lists remain separate publication metadata.

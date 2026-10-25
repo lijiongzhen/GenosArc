@@ -1,19 +1,28 @@
 import contextlib
 import hashlib
 import io
+import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from genosarc import __release__, __version__
 from genosarc.cli import COMMANDS
 from genosarc.archive_codec import make_blob, write_archive
 from genosarc.cli import main as cli_main
-from genosarc.cluster_tools import _copy_region, read_fai, scan_fasta, write_fai
+from genosarc.cluster_tools import (
+    _copy_region,
+    read_fai,
+    runtime_check_main,
+    scan_fasta,
+    write_fai,
+)
 from genosarc.codec_commands import MODEL_ASSET_SET_SHA256, MODEL_REVISION
 from genosarc.fasta_codec import read_fasta_sample
+from genosarc.probability_codec import PINNED_MODEL_REVISION, load_model_and_tokenizer
 from genosarc.region_access import parse_region
 from genosarc.verify import verify_structure
 
@@ -31,24 +40,28 @@ class CliClusterVerifyTest(unittest.TestCase):
             ("genosarc.acceptance", "main"),
         )
 
-    def test_rc3_release_version(self) -> None:
-        self.assertEqual(__version__, "1.0.0rc3")
-        self.assertEqual(__release__, "1.0.0-rc3")
+    def test_rc4_release_version(self) -> None:
+        self.assertEqual(__version__, "1.0.0rc4")
+        self.assertEqual(__release__, "1.0.0-rc4")
+        self.assertEqual(PINNED_MODEL_REVISION, MODEL_REVISION)
 
     def test_muxi_launchers_include_bounded_startup_and_determinism(self) -> None:
         root = Path(__file__).resolve().parents[1]
         runtime = (root / "cluster/muxi_60x8/muxi_runtime_env.sh").read_text()
+        launcher = (root / "cluster/muxi_60x8/run_muxi_60x8.sh").read_text()
         worker = (root / "cluster/muxi_60x8/run_one_chunk.sh").read_text()
         acceptance = (root / "release/muxi_acceptance_27mb/run_muxi_acceptance_27mb.sh").read_text()
         job = (root / "release/muxi_acceptance_27mb/run_muxi_acceptance_job.sh").read_text()
-        fault_gate = (root / "release/muxi_acceptance_27mb/run_rc3_fault_gate.sh").read_text()
+        fault_gate = (root / "release/muxi_acceptance_27mb/run_release_fault_gate.sh").read_text()
         self.assertIn('CUBLAS_WORKSPACE_CONFIG="${CUBLAS_WORKSPACE_CONFIG:-:4096:8}"', runtime)
         self.assertIn("PHASE_STARTUP_TIMEOUT_SECONDS", worker)
         self.assertIn("VERIFY_TIMEOUT_SECONDS", worker)
         self.assertIn("INDEX_TIMEOUT_SECONDS", worker)
         self.assertIn("GENOSARC_HEARTBEAT_DIR", worker)
         self.assertIn("worker_*_reported_failure", worker)
+        self.assertIn("runtime_reports/rank${rank_tag}.json", launcher)
         self.assertIn("ROUNDTRIP_TIMEOUT_SECONDS", acceptance)
+        self.assertIn('runtime_report.json', acceptance)
         self.assertIn('safe.directory="${REPO_ROOT}"', acceptance)
         self.assertIn("ACCEPTANCE_TOTAL_TIMEOUT_SECONDS", job)
         self.assertIn("terminate_child_group", job)
@@ -77,6 +90,72 @@ class CliClusterVerifyTest(unittest.TestCase):
     def test_region_coordinate_conversion(self) -> None:
         self.assertEqual(parse_region("chr1:10-20", "1-based-inclusive"), ("chr1", 9, 20))
         self.assertEqual(parse_region("chr1:9-20", "0-based-half-open"), ("chr1", 9, 20))
+
+    def test_model_loader_rejects_nonlocal_identifier_before_import(self) -> None:
+        args = type("Args", (), {"model": "BGI-HangzhouAI/Genos-1.2B"})()
+        with self.assertRaisesRegex(FileNotFoundError, "existing local directory"):
+            load_model_and_tokenizer(args)
+
+    def test_model_loader_rejects_unpinned_local_metadata_before_import(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "config.json").write_text("{}")
+            args = type("Args", (), {"model": directory})()
+            with self.assertRaisesRegex(ValueError, "metadata SHA256 mismatch"):
+                load_model_and_tokenizer(args)
+
+    def test_runtime_check_writes_machine_readable_report(self) -> None:
+        class FakeTensor:
+            def __add__(self, value):
+                return self
+
+            def cpu(self):
+                return self
+
+            def item(self):
+                return 2
+
+        fake_cuda = SimpleNamespace(
+            is_available=lambda: True,
+            device_count=lambda: 1,
+            get_device_name=lambda gpu: "MetaX C550",
+            set_device=lambda gpu: None,
+            synchronize=lambda: None,
+        )
+        fake_torch = SimpleNamespace(
+            __version__="2.6.0+test",
+            version=SimpleNamespace(cuda=None),
+            cuda=fake_cuda,
+            ones=lambda *args, **kwargs: FakeTensor(),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "runtime.json"
+            requirements = Path(directory) / "requirements.txt"
+            requirements.write_text("Brotli==1.2.1\n", encoding="utf-8")
+            argv = [
+                "genosarc check-runtime",
+                "--expected-gpus",
+                "1",
+                "--requirements",
+                str(requirements),
+                "--output",
+                str(report),
+            ]
+            with patch.dict(sys.modules, {"torch": fake_torch}), patch.object(
+                sys, "argv", argv
+            ), patch(
+                "genosarc.cluster_tools.importlib_metadata.version",
+                side_effect=lambda name: "1.2.1" if name == "Brotli" else "test",
+            ), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(runtime_check_main(), 0)
+            payload = json.loads(report.read_text())
+            self.assertEqual(payload["format"], "genosarc-runtime-report-v1")
+            self.assertEqual(payload["genosarc_release"], "1.0.0-rc4")
+            self.assertEqual(payload["gpus"], {"count": 1, "names": ["MetaX C550"]})
+            self.assertEqual(payload["requirements"]["mismatches"], {})
+            self.assertEqual(
+                payload["requirements"]["versions"]["Brotli"],
+                {"expected": "1.2.1", "observed": "1.2.1"},
+            )
 
     def test_structural_verification_of_side_only_archive(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

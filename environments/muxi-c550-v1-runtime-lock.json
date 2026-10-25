@@ -1,0 +1,39 @@
+{
+  "format": "genosarc-runtime-lock-v1",
+  "status": "historical-reference-for-rc4-validation",
+  "captured_from": "v1.0.0-rc3 successful 27-Mb acceptance",
+  "captured_on": "2026-10-23",
+  "platform": {
+    "gpu_count": 8,
+    "gpu_name": "MetaX C550",
+    "operating_system": "Linux-5.10.134-13.al8.x86_64-x86_64-with-glibc2.35",
+    "python": "3.10.10",
+    "torch": "2.6.0+metax20251108.683",
+    "torch_wheel_sha256": "a13c2273cab5252ce88946e451d9d0c4a8e24c2be53420f62311c66c1f5bf884"
+  },
+  "core_python_packages": {
+    "huggingface-hub": "0.35.3",
+    "jsonschema": "4.25.1",
+    "jsonschema-specifications": "2025.9.1",
+    "numpy": "1.26.4",
+    "safetensors": "0.6.2",
+    "tokenizers": "0.21.4",
+    "transformers": "4.52.4"
+  },
+  "model": {
+    "repository": "BGI-HangzhouAI/Genos-1.2B",
+    "revision": "7774c6bff2af54869436ffa02ef51e944ebbb8a8",
+    "asset_set_sha256": "364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0"
+  },
+  "determinism": {
+    "attention_implementation": "sdpa",
+    "cublas_workspace_config": ":4096:8",
+    "cuda_device_max_connections": "1",
+    "tf32": false
+  },
+  "limitations": [
+    "The Muxi accelerator stack is vendor supplied and is not installed by the GenosArc wheel.",
+    "The rc4 acceptance run must capture a fresh pip freeze and runtime report.",
+    "This file records a validated fingerprint; it is not a portable environment installer."
+  ]
+}

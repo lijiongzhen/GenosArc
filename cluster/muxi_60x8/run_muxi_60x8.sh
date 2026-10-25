@@ -2,12 +2,14 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 # shellcheck source=muxi_runtime_env.sh
 source "${SCRIPT_DIR}/muxi_runtime_env.sh"
 
 GENOSARC_BIN=${GENOSARC_BIN:-genosarc}
 SOURCE_FASTA=${SOURCE_FASTA:?SOURCE_FASTA is required}
 MODEL=${MODEL:?MODEL is required}
+RUNTIME_REQUIREMENTS=${RUNTIME_REQUIREMENTS:-${REPO_ROOT}/environments/muxi-c550-rc4-requirements.txt}
 OUT_ROOT=${OUT_ROOT:?OUT_ROOT is required and must be new}
 EXPECTED_SOURCE_SHA256=${EXPECTED_SOURCE_SHA256:-}
 ALLOCATION_WORKERS=${ALLOCATION_WORKERS:-60}
@@ -36,9 +38,12 @@ detect_rank() {
 command -v "${GENOSARC_BIN}" >/dev/null 2>&1 || {
     echo "[FAIL] installed genosarc executable is not on PATH: ${GENOSARC_BIN}"; exit 2;
 }
+[[ -f "${RUNTIME_REQUIREMENTS}" ]] || {
+    echo "[FAIL] runtime requirements not found: ${RUNTIME_REQUIREMENTS}"; exit 2;
+}
 version=$(${GENOSARC_BIN} --version 2>&1) || exit $?
-[[ "${version}" == "genosarc 1.0.0-rc3" ]] || {
-    echo "[FAIL] v1.0.0-rc3 is required, observed: ${version}"; exit 2;
+[[ "${version}" == "genosarc 1.0.0-rc4" ]] || {
+    echo "[FAIL] v1.0.0-rc4 is required, observed: ${version}"; exit 2;
 }
 [[ "${ALLOCATION_WORKERS}" == "60" && "${GPUS_PER_WORKER}" == "8" \
     && "${WORKERS}" == "8" && "${GPU_IDS}" == "0,1,2,3,4,5,6,7" ]] || {
@@ -56,7 +61,8 @@ fi
 export NODE_RANK
 
 mkdir -p "${OUT_ROOT}/logs" "${OUT_ROOT}/rank_registry" \
-    "${OUT_ROOT}/preflight_ok" "${OUT_ROOT}/worker_status"
+    "${OUT_ROOT}/preflight_ok" "${OUT_ROOT}/worker_status" \
+    "${OUT_ROOT}/runtime_reports"
 rank_tag=$(printf '%03d' "${NODE_RANK}")
 exec > >(tee -a "${OUT_ROOT}/logs/rank${rank_tag}.log") 2>&1
 echo "[RANK START] rank=${NODE_RANK} host=$(hostname) time=$(date '+%F %T %Z') version=${version}"
@@ -157,6 +163,8 @@ fi
 worker_phase=preflight
 timeout --signal=TERM --kill-after=30 "${PREFLIGHT_TIMEOUT_SECONDS}" \
     "${GENOSARC_BIN}" check-runtime --expected-gpus "${GPUS_PER_WORKER}" \
+    --requirements "${RUNTIME_REQUIREMENTS}" \
+    --output "${OUT_ROOT}/runtime_reports/rank${rank_tag}.json" \
     || abort_rank gpu_preflight_failed $?
 preflight_tmp=${OUT_ROOT}/preflight_ok/.rank${rank_tag}.status.tmp.$$
 echo "status=0" > "${preflight_tmp}"

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata as importlib_metadata
 import json
 import platform
 import subprocess
@@ -56,9 +57,9 @@ def main() -> int:
     parser.add_argument("--source-archive", required=True)
     parser.add_argument("--model-provenance", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--expected-tag", default="v1.0.0-rc3")
-    parser.add_argument("--expected-version", default="1.0.0rc3")
-    parser.add_argument("--expected-release", default="1.0.0-rc3")
+    parser.add_argument("--expected-tag", default="v1.0.0-rc4")
+    parser.add_argument("--expected-version", default="1.0.0rc4")
+    parser.add_argument("--expected-release", default="1.0.0-rc4")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()
@@ -77,6 +78,9 @@ def main() -> int:
         raise SystemExit(f"wheel versions {versions} != {args.expected_version!r}")
 
     schema_lock_path = repo / "schemas" / "SCHEMA_LOCK.json"
+    build_requirements_path = repo / "release/build-requirements.txt"
+    runtime_requirements_path = repo / "environments/muxi-c550-rc4-requirements.txt"
+    historical_runtime_lock_path = repo / "environments/muxi-c550-v1-runtime-lock.json"
     schema_lock = json.loads(schema_lock_path.read_text(encoding="utf-8"))
     model = json.loads(model_path.read_text(encoding="utf-8"))
     if model.get("match") is not True:
@@ -84,6 +88,15 @@ def main() -> int:
     manifest = {
         "format": "genosarc-release-manifest-v1",
         "release": {"name": "GenosArc", "status": "frozen", "channel": "rc"},
+        "project": {
+            "repository": "https://github.com/lijiongzhen/GenosArc",
+            "maintainer": {
+                "name": "Jiongzhen Li",
+                "email": "lijiongzhen@genomics.cn",
+                "github": "lijiongzhen",
+            },
+            "copyright_holder_status": "pending",
+        },
         "package": {
             "distribution": "genosarc",
             "version": args.expected_version,
@@ -105,6 +118,13 @@ def main() -> int:
             "lock_sha256": sha256(schema_lock_path),
             "lock": schema_lock,
         },
+        "runtime_environment": {
+            "requirements_file": runtime_requirements_path.relative_to(repo).as_posix(),
+            "requirements_sha256": sha256(runtime_requirements_path),
+            "historical_lock_file": historical_runtime_lock_path.relative_to(repo).as_posix(),
+            "historical_lock_sha256": sha256(historical_runtime_lock_path),
+            "accelerator_stack": "vendor-provided MetaX C550 runtime",
+        },
         "model": {
             "repository": model["model_repository"],
             "revision": model["model_revision"],
@@ -118,6 +138,12 @@ def main() -> int:
             "python": sys.version,
             "platform": platform.platform(),
             "source": "git archive of the recorded commit",
+            "requirements_file": build_requirements_path.relative_to(repo).as_posix(),
+            "requirements_sha256": sha256(build_requirements_path),
+            "tools": {
+                name: importlib_metadata.version(name)
+                for name in ("pip", "setuptools", "wheel")
+            },
         },
     }
     output.parent.mkdir(parents=True, exist_ok=True)

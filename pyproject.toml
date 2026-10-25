@@ -4,23 +4,36 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genosarc"
-version = "1.0.0rc3"
+version = "1.0.0rc4"
 description = "Lossless FASTA archives driven by Genos genomic language-model probabilities"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
-dependencies = [
-  "Brotli>=1.1",
-  "jsonschema>=4.18",
-  "numpy>=1.24",
-  "transformers>=4.45",
+maintainers = [
+  {name = "Jiongzhen Li", email = "lijiongzhen@genomics.cn"},
 ]
+dependencies = [
+  "Brotli==1.2.1",
+  "filelock==3.20.3",
+  "huggingface-hub==0.35.3",
+  "jsonschema==4.25.1",
+  "numpy==1.26.4",
+  "safetensors==0.6.2",
+  "tokenizers==0.21.4",
+  "transformers==4.52.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/lijiongzhen/GenosArc"
+Repository = "https://github.com/lijiongzhen/GenosArc.git"
+Issues = "https://github.com/lijiongzhen/GenosArc/issues"
 
 [project.scripts]
 genosarc = "genosarc.cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+license-files = ["LICENSE", "NOTICE-THIRD-PARTY.md"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

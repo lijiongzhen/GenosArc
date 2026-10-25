@@ -16,21 +16,27 @@ shell's monotonic `SECONDS` counter and never subtracts timestamps written by a
 different node. Structural verification and chunk-index construction each have
 a separate five-minute hard limit.
 
-Install the wheel into the Muxi environment first. Submit the following command
-once through the Muxi 60-rank job launcher, so that the platform invokes it on
-all 60 ranks:
+Install the wheel and the exact packages in
+`environments/muxi-c550-rc4-requirements.txt` into the same task environment
+first. The launcher verifies every locked version on every rank; it deliberately
+does not perform 60 concurrent network installations. Submit the following
+command once through the Muxi 60-rank job launcher, so that the platform invokes
+it on all 60 ranks:
 
 ```bash
 export SOURCE_FASTA=/absolute/path/input.fa
 export MODEL=/absolute/path/Genos-1.2B
 export OUT_ROOT=/absolute/path/new-output-root
 export EXPECTED_SOURCE_SHA256=<sha256>
+export RUNTIME_REQUIREMENTS=/absolute/path/to/muxi-c550-rc4-requirements.txt
 
 exec /absolute/path/to/run_muxi_60x8.sh
 ```
 
 The launcher must remain the foreground scheduler command: do not append
-`nohup`, `&`, or `tail -f`. `OUT_ROOT` must be new. The scheduler records the installed GenosArc version,
+`nohup`, `&`, or `tail -f`. `OUT_ROOT` must be new. The rc4 launcher requires
+the installed command to report `genosarc 1.0.0-rc4`. The scheduler records the installed GenosArc version,
+the exact locked package versions on every rank,
 input SHA256, public model revision, model asset-set SHA256, schema lock, rank
 identity, per-chunk results, global coordinate index, wall time, and allocated
 GPU-hours. The source FASTA does not need a pre-existing `.fai`; rank 0 creates

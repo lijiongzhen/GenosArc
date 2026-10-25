@@ -1,8 +1,10 @@
+import hashlib
 from pathlib import Path
 import tempfile
 import unittest
 
 from genosarc.archive_codec import MAGIC, read_archive, write_archive
+from genosarc.range_codec import compress_blob, decompress_blob
 from genosarc.schema import validate_archive_metadata
 
 
@@ -52,6 +54,16 @@ def metadata() -> dict[str, object]:
 
 
 class ArchiveFormatTest(unittest.TestCase):
+    def test_brotli_1_2_1_preserves_frozen_quality_11_vector(self) -> None:
+        raw = (b"ACGTN" * 4096) + bytes(range(256))
+        payload = compress_blob(raw, "brotli_11")
+        self.assertEqual(len(payload), 230)
+        self.assertEqual(
+            hashlib.sha256(payload).hexdigest(),
+            "24ca44f1c9f3dcbad0c25b685f6387639ba8f6a9bbbcb6446de61695693d71ca",
+        )
+        self.assertEqual(decompress_blob(payload, "brotli_11"), raw)
+
     def test_json_archive_header_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory) / "empty.gfarcb"

@@ -9,9 +9,13 @@ source "${REPO_ROOT}/cluster/muxi_60x8/muxi_runtime_env.sh"
 OUT_ROOT=${OUT_ROOT:?OUT_ROOT is required and must be new}
 WHEEL=${WHEEL:?WHEEL is required}
 BASE_PYTHON=${BASE_PYTHON:-python}
+RUNTIME_REQUIREMENTS=${RUNTIME_REQUIREMENTS:-${REPO_ROOT}/environments/muxi-c550-rc4-requirements.txt}
 [[ ! -e "${OUT_ROOT}" ]] || { echo "[FAIL] OUT_ROOT must be new: ${OUT_ROOT}"; exit 2; }
 [[ -f "${WHEEL}" ]] || { echo "[FAIL] wheel not found: ${WHEEL}"; exit 2; }
 [[ -f "${WHEEL}.sha256" ]] || { echo "[FAIL] wheel checksum sidecar not found"; exit 2; }
+[[ -f "${RUNTIME_REQUIREMENTS}" ]] || {
+    echo "[FAIL] runtime requirements not found: ${RUNTIME_REQUIREMENTS}"; exit 2;
+}
 mkdir -p "${OUT_ROOT}/logs" "${OUT_ROOT}/fixtures"
 exec > >(tee -a "${OUT_ROOT}/logs/fault_gate.log") 2>&1
 
@@ -37,12 +41,16 @@ echo "[FAULT GATE START] host=$(hostname) time=$(date '+%F %T %Z')"
 )
 timeout --signal=TERM --kill-after=30 600 \
     "${BASE_PYTHON}" -m venv --system-site-packages "${OUT_ROOT}/venv"
+timeout --signal=TERM --kill-after=30 1800 \
+    "${OUT_ROOT}/venv/bin/python" -m pip install --disable-pip-version-check \
+    --requirement "${RUNTIME_REQUIREMENTS}" \
+    > "${OUT_ROOT}/logs/runtime_install.log" 2>&1
 timeout --signal=TERM --kill-after=30 600 \
     "${OUT_ROOT}/venv/bin/python" -m pip install --no-deps "${WHEEL}" \
     > "${OUT_ROOT}/logs/install.log" 2>&1
 GENOSARC_BIN=${OUT_ROOT}/venv/bin/genosarc
 version=$(timeout 60 "${GENOSARC_BIN}" --version)
-[[ "${version}" == "genosarc 1.0.0-rc3" ]] || {
+[[ "${version}" == "genosarc 1.0.0-rc4" ]] || {
     echo "[FAIL] unexpected installed version: ${version}"; exit 2;
 }
 
@@ -162,7 +170,7 @@ run_watchdog_fault wave_midrun_hang wave worker_7_no_progress_timeout
 failure_case=complete
 {
     echo "status=PASS"
-    echo "release=1.0.0-rc3"
+    echo "release=1.0.0-rc4"
     echo "cases=5"
     echo "host=$(hostname)"
     echo "completed_at=$(date '+%F %T %Z')"

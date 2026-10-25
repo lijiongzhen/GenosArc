@@ -1,0 +1,28 @@
+# GenosArc rc4 user-space packages for Python 3.10 on Muxi C550.
+# The vendor-provided MetaX PyTorch stack is inherited separately and must not
+# be replaced by pip. Install this file inside a task-local virtual environment
+# created with --system-site-packages.
+attrs==26.1.0
+Brotli==1.2.1
+certifi==2026.10.23
+charset-normalizer==3.5.2
+filelock==3.20.3
+fsspec==2026.9.0
+hf-xet==1.7.0
+huggingface-hub==0.35.3
+idna==3.20
+jsonschema==4.25.1
+jsonschema-specifications==2025.9.1
+numpy==1.26.4
+packaging==26.3
+PyYAML==6.0.3
+referencing==0.37.0
+regex==2026.9.29
+requests==2.34.2
+rpds-py==0.30.0
+safetensors==0.6.2
+tokenizers==0.21.4
+tqdm==4.70.1
+transformers==4.52.4
+typing_extensions==4.16.0
+urllib3==2.8.0

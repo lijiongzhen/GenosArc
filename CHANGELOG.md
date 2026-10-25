@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.0-rc4 - 2026-10-25
+
+- Added the canonical private GitHub repository and initial maintainer metadata.
+- Added GitHub CI, dependency-update configuration, code ownership, and a
+  security-reporting policy.
+- Recorded the publication Muxi C550 runtime fingerprint and separated it from
+  a portable CUDA development environment.
+- Restricted Transformers loading to an existing local model directory with
+  the frozen Genos revision and `local_files_only=True`.
+- Pinned the rc4 user-space runtime and release-build environments, updated
+  Brotli and filelock, and retained Transformers 4.52.4 with documented
+  call-path triage and frozen model-metadata hashes.
+- Added release-build tool versions to the combined release manifest and
+  documented the local rc4 security audit.
+- Updated release, acceptance, fault-gate, and 60-rank launcher version gates
+  to require the rc4 wheel.
+- Kept all archive and coordinate-index schemas and the `speed-v1` profile
+  unchanged from rc3.
+
 ## 1.0.0-rc3 - 2026-10-23
 
 - Added atomic per-worker lifecycle heartbeats for GPU setup, model loading,
