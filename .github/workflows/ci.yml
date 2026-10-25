@@ -34,6 +34,6 @@ jobs:
         run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
       - name: Verify wheel metadata
         run: |
-          python -m venv --system-site-packages .wheel-test
-          .wheel-test/bin/python -m pip install --no-deps dist/genosarc-1.0.0rc4-py3-none-any.whl
+          python -m venv .wheel-test
+          .wheel-test/bin/python -m pip install --no-deps --force-reinstall dist/genosarc-1.0.0rc4-py3-none-any.whl
           test "$(.wheel-test/bin/genosarc --version)" = "genosarc 1.0.0-rc4"
