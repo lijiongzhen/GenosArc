@@ -312,6 +312,11 @@ def fingerprint_model_main() -> int:
     parser.add_argument("--model", required=True)
     parser.add_argument("--expected", default=MODEL_ASSET_SET_SHA256)
     parser.add_argument("--output", required=True)
+    parser.add_argument(
+        "--redact-path",
+        action="store_true",
+        help="Write a portable report without the local model directory path.",
+    )
     args = parser.parse_args()
     root = Path(args.model).resolve()
     if not root.is_dir():
@@ -332,7 +337,7 @@ def fingerprint_model_main() -> int:
     result = {
         "model_repository": "BGI-HangzhouAI/Genos-1.2B",
         "model_revision": MODEL_REVISION,
-        "path": str(root),
+        "path": None if args.redact_path else str(root),
         "file_count": len(records),
         "total_bytes": sum(int(row["size"]) for row in records),
         "aggregate_sha256": observed,

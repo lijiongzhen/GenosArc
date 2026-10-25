@@ -6,6 +6,8 @@ the exported tree, fingerprints the frozen model files, and writes a combined
 `release_manifest.json`. The manifest binds the Git commit and tree, wheel and
 source hashes, schema lock, and model revision and asset-set fingerprint.
 It also records the rc4 runtime-lock hash and the exact build-tool versions.
+The release-facing model-provenance report omits the local model directory
+while retaining relative asset names, sizes, and hashes.
 
 The build is intentionally rejected when the checkout has tracked or untracked
 changes or when `HEAD` is not exactly tagged `v1.0.0-rc4`.

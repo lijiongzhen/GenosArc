@@ -64,7 +64,8 @@ source_archive=${OUTPUT_ROOT}/artifacts/genosarc-${RELEASE}.tar.gz
 git -C "${REPO_ROOT}" archive --format=tar.gz --prefix="genosarc-${RELEASE}/" \
     -o "${source_archive}" HEAD
 PYTHONPATH="${temporary}/source/src" "${PYTHON_BIN}" -m genosarc.cli fingerprint-model \
-    --model "${MODEL}" --output "${OUTPUT_ROOT}/model_provenance.json" \
+    --model "${MODEL}" --redact-path \
+    --output "${OUTPUT_ROOT}/model_provenance.json" \
     > "${OUTPUT_ROOT}/logs/model_fingerprint.log" 2>&1
 
 echo "[5/6] create and verify release manifest"

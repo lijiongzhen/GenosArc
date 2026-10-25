@@ -15,6 +15,7 @@ from genosarc.archive_codec import make_blob, write_archive
 from genosarc.cli import main as cli_main
 from genosarc.cluster_tools import (
     _copy_region,
+    fingerprint_model_main,
     read_fai,
     runtime_check_main,
     scan_fasta,
@@ -73,6 +74,8 @@ class CliClusterVerifyTest(unittest.TestCase):
             "wave_midrun_hang",
         ):
             self.assertIn(case, fault_gate)
+        release_builder = (root / "release/build_frozen_release.sh").read_text()
+        self.assertIn("--redact-path", release_builder)
 
     def test_fai_slice_across_lines(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -102,6 +105,40 @@ class CliClusterVerifyTest(unittest.TestCase):
             args = type("Args", (), {"model": directory})()
             with self.assertRaisesRegex(ValueError, "metadata SHA256 mismatch"):
                 load_model_and_tokenizer(args)
+
+    def test_portable_model_fingerprint_redacts_local_path(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            model = root / "model"
+            model.mkdir()
+            content = b"test-model-metadata\n"
+            (model / "config.json").write_bytes(content)
+            record = {
+                "path": "config.json",
+                "size": len(content),
+                "sha256": hashlib.sha256(content).hexdigest(),
+            }
+            expected = hashlib.sha256(
+                json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            output = root / "model_provenance.json"
+            argv = [
+                "genosarc fingerprint-model",
+                "--model",
+                str(model),
+                "--expected",
+                expected,
+                "--output",
+                str(output),
+                "--redact-path",
+            ]
+            with patch.object(sys, "argv", argv), contextlib.redirect_stdout(
+                io.StringIO()
+            ):
+                self.assertEqual(fingerprint_model_main(), 0)
+            payload = json.loads(output.read_text())
+            self.assertIsNone(payload["path"])
+            self.assertTrue(payload["match"])
 
     def test_runtime_check_writes_machine_readable_report(self) -> None:
         class FakeTensor:

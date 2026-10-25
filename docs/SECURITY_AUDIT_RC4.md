@@ -19,6 +19,8 @@ been uploaded.
   tracked in the release source tree.
 - The built wheel contains neither private paths nor the pending copyright
   template. It contains the Apache-2.0 license and third-party model notice.
+- The release model-provenance report records relative asset names and hashes
+  but redacts the local model directory path.
 - The wheel installs into an isolated Python 3.10 environment, `pip check`
   reports no broken requirements, and the installed CLI reports
   `genosarc 1.0.0-rc4`.
