@@ -14,7 +14,7 @@ maintainers = [
 ]
 dependencies = [
   "Brotli==1.2.1",
-  "filelock==3.20.3",
+  "filelock==4.1.0",
   "huggingface-hub==0.35.3",
   "jsonschema==4.25.1",
   "numpy==1.26.4",
