@@ -1,4 +1,4 @@
-"""Load and validate the frozen GenosArc v1 JSON schemas."""
+"""Load versioned GenosArc archive and coordinate-index schemas."""
 
 from __future__ import annotations
 
@@ -11,8 +11,10 @@ from jsonschema import Draft202012Validator
 
 SCHEMA_FILES = {
     "archive": "archive-metadata-v1.schema.json",
+    "archive-v2": "archive-metadata-v2.schema.json",
     "chunk-index": "chunk-coordinate-index-v1.schema.json",
     "global-index": "global-coordinate-index-v1.schema.json",
+    "source-layout": "source-layout-v1.schema.json",
 }
 
 
@@ -37,7 +39,7 @@ def validate(instance: dict[str, Any], name: str) -> None:
 
 
 def validate_archive_metadata(metadata: dict[str, Any]) -> None:
-    validate(metadata, "archive")
+    validate(metadata, "archive-v2" if metadata.get("version") == 2 else "archive")
 
 
 def validate_chunk_index(index: dict[str, Any]) -> None:

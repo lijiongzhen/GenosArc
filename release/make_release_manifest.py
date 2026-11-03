@@ -57,9 +57,9 @@ def main() -> int:
     parser.add_argument("--source-archive", required=True)
     parser.add_argument("--model-provenance", required=True)
     parser.add_argument("--output", required=True)
-    parser.add_argument("--expected-tag", default="v1.0.0-rc4")
-    parser.add_argument("--expected-version", default="1.0.0rc4")
-    parser.add_argument("--expected-release", default="1.0.0-rc4")
+    parser.add_argument("--expected-tag", default="v1.0.0-rc5")
+    parser.add_argument("--expected-version", default="1.0.0rc5")
+    parser.add_argument("--expected-release", default="1.0.0-rc5")
     args = parser.parse_args()
 
     repo = Path(args.repo).resolve()
@@ -79,7 +79,7 @@ def main() -> int:
 
     schema_lock_path = repo / "schemas" / "SCHEMA_LOCK.json"
     build_requirements_path = repo / "release/build-requirements.txt"
-    runtime_requirements_path = repo / "environments/muxi-c550-rc4-requirements.txt"
+    runtime_requirements_path = repo / "environments/muxi-c550-rc5-requirements.txt"
     historical_runtime_lock_path = repo / "environments/muxi-c550-v1-runtime-lock.json"
     schema_lock = json.loads(schema_lock_path.read_text(encoding="utf-8"))
     model = json.loads(model_path.read_text(encoding="utf-8"))

@@ -15,8 +15,8 @@ class ReleaseMetadataTest(unittest.TestCase):
         version = re.search(r'^version = "([^"]+)"$', project, re.MULTILINE)
         self.assertIsNotNone(version)
         self.assertEqual(version.group(1), __version__)
-        self.assertEqual(__version__, "1.0.0rc4")
-        self.assertEqual(__release__, "1.0.0-rc4")
+        self.assertEqual(__version__, "1.0.0rc5")
+        self.assertEqual(__release__, "1.0.0-rc5")
         self.assertIn(
             'Repository = "https://github.com/lijiongzhen/GenosArc.git"', project
         )
@@ -52,12 +52,12 @@ class ReleaseMetadataTest(unittest.TestCase):
             self.assertIn(f'"{distribution}"', source)
         self.assertIn("release/build-requirements.txt", source)
         self.assertIn('"runtime_environment"', source)
-        self.assertIn("muxi-c550-rc4-requirements.txt", source)
+        self.assertIn("muxi-c550-rc5-requirements.txt", source)
 
-    def test_rc4_dependency_locks(self) -> None:
+    def test_rc5_dependency_locks(self) -> None:
         project = (self.root / "pyproject.toml").read_text()
         runtime = (
-            self.root / "environments/muxi-c550-rc4-requirements.txt"
+            self.root / "environments/muxi-c550-rc5-requirements.txt"
         ).read_text()
         build = (self.root / "release/build-requirements.txt").read_text()
         for requirement in (

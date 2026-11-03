@@ -9,7 +9,7 @@ source "${SCRIPT_DIR}/muxi_runtime_env.sh"
 GENOSARC_BIN=${GENOSARC_BIN:-genosarc}
 SOURCE_FASTA=${SOURCE_FASTA:?SOURCE_FASTA is required}
 MODEL=${MODEL:?MODEL is required}
-RUNTIME_REQUIREMENTS=${RUNTIME_REQUIREMENTS:-${REPO_ROOT}/environments/muxi-c550-rc4-requirements.txt}
+RUNTIME_REQUIREMENTS=${RUNTIME_REQUIREMENTS:-${REPO_ROOT}/environments/muxi-c550-rc5-requirements.txt}
 OUT_ROOT=${OUT_ROOT:?OUT_ROOT is required and must be new}
 EXPECTED_SOURCE_SHA256=${EXPECTED_SOURCE_SHA256:-}
 ALLOCATION_WORKERS=${ALLOCATION_WORKERS:-60}
@@ -42,8 +42,8 @@ command -v "${GENOSARC_BIN}" >/dev/null 2>&1 || {
     echo "[FAIL] runtime requirements not found: ${RUNTIME_REQUIREMENTS}"; exit 2;
 }
 version=$(${GENOSARC_BIN} --version 2>&1) || exit $?
-[[ "${version}" == "genosarc 1.0.0-rc4" ]] || {
-    echo "[FAIL] v1.0.0-rc4 is required, observed: ${version}"; exit 2;
+[[ "${version}" == "genosarc 1.0.0-rc5" ]] || {
+    echo "[FAIL] v1.0.0-rc5 is required, observed: ${version}"; exit 2;
 }
 [[ "${ALLOCATION_WORKERS}" == "60" && "${GPUS_PER_WORKER}" == "8" \
     && "${WORKERS}" == "8" && "${GPU_IDS}" == "0,1,2,3,4,5,6,7" ]] || {
@@ -247,6 +247,13 @@ if [[ ! -f "${GLOBAL_ABORT_FILE}" ]] && (( worker_count == ALLOCATION_WORKERS ))
     if (( final_status == 0 )); then
         "${GENOSARC_BIN}" validate-index "${OUT_ROOT}/whole_genome_coordinate_index.json" \
             > "${OUT_ROOT}/logs/validate_global_index.log" 2>&1 || final_status=$?
+    fi
+    if (( final_status == 0 )); then
+        timeout --signal=TERM --kill-after=30 "${ASSEMBLY_TIMEOUT_SECONDS:-1800}" \
+            "${GENOSARC_BIN}" assemble-fasta --layout "${OUT_ROOT}/source_layout.json" \
+            --chunks-root "${OUT_ROOT}" --output "${OUT_ROOT}/whole_genome_restored.fa" \
+            --report "${OUT_ROOT}/whole_file_assembly.json" --reference "${SOURCE_FASTA}" \
+            > "${OUT_ROOT}/logs/whole_file_assembly.log" 2>&1 || final_status=$?
     fi
 else
     final_status=1

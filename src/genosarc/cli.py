@@ -20,6 +20,8 @@ COMMANDS = {
     "migrate-archive-v1": ("genosarc.migrate_archive", "main"),
     "prepare-cluster": ("genosarc.cluster_tools", "prepare_main"),
     "slice-fasta": ("genosarc.cluster_tools", "slice_main"),
+    "save-source-layout": ("genosarc.source_layout", "save_main"),
+    "assemble-fasta": ("genosarc.source_layout", "assemble_main"),
     "fingerprint-model": ("genosarc.cluster_tools", "fingerprint_model_main"),
     "check-runtime": ("genosarc.cluster_tools", "runtime_check_main"),
     "summarize-cluster": ("genosarc.cluster_tools", "summarize_main"),

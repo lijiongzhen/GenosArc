@@ -5,16 +5,16 @@ exports that commit with `git archive`, runs the tests, builds the wheel from
 the exported tree, fingerprints the frozen model files, and writes a combined
 `release_manifest.json`. The manifest binds the Git commit and tree, wheel and
 source hashes, schema lock, and model revision and asset-set fingerprint.
-It also records the rc4 runtime-lock hash and the exact build-tool versions.
+It also records the rc5 runtime-lock hash and the exact build-tool versions.
 The release-facing model-provenance report omits the local model directory
 while retaining relative asset names, sizes, and hashes.
 
 The build is intentionally rejected when the checkout has tracked or untracked
-changes or when `HEAD` is not exactly tagged `v1.0.0-rc4`.
+changes or when `HEAD` is not exactly tagged `v1.0.0-rc5`.
 
 `muxi_acceptance_27mb/run_muxi_acceptance_job.sh` is the foreground job entry
 point. It supervises the internal acceptance runner as a process group and
-installs that wheel plus the exact rc4 runtime requirements into a new venv.
+installs that wheel plus the exact rc5 runtime requirements into a new venv.
 The virtual environment inherits the platform-provided PyTorch/MetaX stack;
 the release does not replace that vendor runtime.
 The test processes the first 27,000,000 bases of the frozen hg38 source on one
@@ -43,8 +43,8 @@ Prepare the release-build environment with the frozen build tools before
 calling `build_frozen_release.sh`:
 
 ```bash
-python -m venv /absolute/path/to/rc4-build-venv
-/absolute/path/to/rc4-build-venv/bin/python -m pip install \
+python -m venv /absolute/path/to/rc5-build-venv
+/absolute/path/to/rc5-build-venv/bin/python -m pip install \
   --requirement /absolute/path/to/GenosArc/release/build-requirements.txt
 ```
 
@@ -53,7 +53,7 @@ Run the fault gate as a foreground one-node Muxi command before acceptance:
 ```bash
 exec env \
   OUT_ROOT=/absolute/path/to/new-fault-gate-output \
-  WHEEL=/absolute/path/to/genosarc-1.0.0rc4-py3-none-any.whl \
+  WHEEL=/absolute/path/to/genosarc-1.0.0rc5-py3-none-any.whl \
   /absolute/path/to/release/muxi_acceptance_27mb/run_release_fault_gate.sh
 ```
 
@@ -62,7 +62,7 @@ Submit the acceptance runner as the foreground command:
 ```bash
 exec env \
   OUT_ROOT=/absolute/path/to/new-acceptance-output \
-  WHEEL=/absolute/path/to/genosarc-1.0.0rc4-py3-none-any.whl \
+  WHEEL=/absolute/path/to/genosarc-1.0.0rc5-py3-none-any.whl \
   RELEASE_MANIFEST=/absolute/path/to/release_manifest.json \
   SOURCE_FASTA=/absolute/path/to/hg38.fa \
   MODEL=/absolute/path/to/Genos-1.2B \

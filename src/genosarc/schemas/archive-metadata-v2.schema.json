@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "archive-metadata-v2.schema.json",
+  "title": "GenosArc byte-preserving archive metadata v2",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "physical_format",
+    "model",
+    "codec",
+    "sample",
+    "block_count",
+    "blobs",
+    "encode_stats"
+  ],
+  "properties": {
+    "format": {
+      "const": "genosarc-gfarcb"
+    },
+    "version": {
+      "const": 2
+    },
+    "physical_format": {
+      "const": "GFARC_BLOCK_V2-json-header"
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "repository",
+        "revision",
+        "asset_set_sha256"
+      ],
+      "properties": {
+        "repository": {
+          "const": "BGI-HangzhouAI/Genos-1.2B"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "asset_set_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "codec": {
+      "type": "object",
+      "required": [
+        "profile",
+        "alphabet",
+        "block_size",
+        "anchor_len",
+        "cdf_bits",
+        "temperature",
+        "side_compression",
+        "encode_mode",
+        "per_gpu_batch",
+        "workers",
+        "scheduling",
+        "wave_batch_size"
+      ],
+      "properties": {
+        "profile": {
+          "const": "speed-v1"
+        },
+        "alphabet": {
+          "const": "ACGT"
+        },
+        "block_size": {
+          "const": 4096
+        },
+        "anchor_len": {
+          "const": 64
+        },
+        "cdf_bits": {
+          "const": 12
+        },
+        "temperature": {
+          "const": 1
+        },
+        "cdf_tie_eps": {
+          "type": "number"
+        },
+        "side_compression": {
+          "const": "brotli_11"
+        },
+        "encode_mode": {
+          "const": "batched-step-multigpu"
+        },
+        "per_gpu_batch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "workers": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gpu_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scheduling": {
+          "const": "contiguous-wave-v1"
+        },
+        "wave_assignment": {
+          "const": "coordinate-contiguous-slices-per-superwave"
+        },
+        "tail_assignment": {
+          "const": "balanced-contiguous-slices"
+        },
+        "wave_batch_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "serial_prologue_blocks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "deterministic": {
+          "type": "boolean"
+        },
+        "strict_deterministic": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "sample": {
+      "type": "object",
+      "required": [
+        "total_sequence_chars",
+        "acgt_bases",
+        "n_bases",
+        "other_bases",
+        "lowercase_bases",
+        "records",
+        "seq_lines",
+        "original_sha256",
+        "acgt_sha256",
+        "original_bytes",
+        "input_contract",
+        "input_scope"
+      ],
+      "properties": {
+        "max_sequence_chars": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "total_sequence_chars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "acgt_bases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "n_bases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "other_bases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lowercase_bases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "records": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seq_lines": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "original_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "acgt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "original_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_contract": {
+          "const": "genosarc-fasta-input-v1"
+        },
+        "input_scope": {
+          "enum": [
+            "full",
+            "prefix"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "block_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "blocks": {
+      "type": "array"
+    },
+    "blobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "method",
+          "raw_bytes",
+          "stored_bytes",
+          "raw_sha256",
+          "stored_sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "raw_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stored_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "raw_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "stored_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "const": "event_endings"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "encode_stats": {
+      "type": "object"
+    },
+    "worker_stats": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": false
+}

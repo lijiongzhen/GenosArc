@@ -23,7 +23,7 @@ def inspect_archive(path: Path) -> dict[str, object]:
     metadata, stored = read_archive(path)
     if metadata.get("format") == "genosarc-gfarcb":
         validate_archive_metadata(metadata)
-        schema_status = "valid-v1"
+        schema_status = f"valid-v{metadata['version']}"
     else:
         schema_status = "legacy-compatible"
     return {

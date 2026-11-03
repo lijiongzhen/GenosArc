@@ -19,6 +19,10 @@ from typing import BinaryIO
 from . import __release__, __version__
 from .codec_commands import MODEL_ASSET_SET_SHA256, MODEL_REVISION, PER_GPU_BATCH
 from .schema import validate_global_index
+from .fasta_input import iter_fasta_lines
+from .source_layout import (
+    file_sha256, read_source_region, save_source_layout, verify_whole_file_assembly,
+)
 
 
 BUFFER_SIZE = 16 * 1024 * 1024
@@ -44,31 +48,22 @@ def scan_fasta(path: Path) -> list[dict[str, object]]:
     current: dict[str, object] | None = None
     previous_bases: int | None = None
     with path.open("rb") as handle:
-        while True:
-            offset = handle.tell()
-            raw = handle.readline()
-            if not raw:
-                break
-            if raw.startswith(b">"):
+        for line in iter_fasta_lines(handle):
+            if line.name is not None:
                 if current is not None:
                     records.append(current)
-                name = raw[1:].strip().split(maxsplit=1)[0].decode("utf-8")
-                if not name:
-                    raise ValueError(f"empty FASTA record name at byte {offset}")
                 current = {
-                    "name": name,
+                    "name": line.name,
                     "length": 0,
-                    "offset": handle.tell(),
+                    "offset": line.offset + len(line.content) + len(line.ending),
                     "line_bases": None,
                     "line_width": None,
                 }
                 previous_bases = None
                 continue
             if current is None:
-                if raw.strip():
-                    raise ValueError("sequence data occurs before the first FASTA header")
                 continue
-            sequence = raw.rstrip(b"\r\n")
+            sequence = line.content
             if not sequence:
                 raise ValueError(
                     "blank FASTA sequence lines are not supported by the cluster slicer"
@@ -79,8 +74,10 @@ def scan_fasta(path: Path) -> list[dict[str, object]]:
                 )
             if current["line_bases"] is None:
                 current["line_bases"] = len(sequence)
-                current["line_width"] = len(raw)
-            elif len(raw) - len(sequence) != int(current["line_width"]) - int(
+                current["line_width"] = len(sequence) + len(line.ending)
+            elif len(sequence) > int(current["line_bases"]):
+                raise ValueError(f"record {current['name']} has a sequence line longer than its FAI width")
+            elif line.ending and len(line.ending) != int(current["line_width"]) - int(
                 current["line_bases"]
             ):
                 raise ValueError(f"record {current['name']} uses inconsistent newline widths")
@@ -143,41 +140,38 @@ def prepare_main() -> int:
     source = Path(args.fasta).resolve()
     if not source.is_file():
         raise SystemExit(f"source FASTA does not exist: {source}")
-    source_sha = sha256_file(source)
-    if args.expected_source_sha256 and source_sha != args.expected_source_sha256:
-        raise SystemExit(
-            f"source SHA256 mismatch: {source_sha} != {args.expected_source_sha256}"
-        )
     out_root = Path(args.out_root).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
-    records = scan_fasta(source)
-    fai = out_root / "source.fasta.fai"
-    write_fai(fai, records)
+    layout = save_source_layout(
+        source, out_root, args.chunk_size,
+        expected_source_sha256=args.expected_source_sha256,
+    )
+    source_sha = layout["source_sha256"]
+    records = layout["records"]
 
     rows = []
-    for record in records:
-        start0 = 0
-        while start0 < int(record["length"]):
-            end0 = min(int(record["length"]), start0 + args.chunk_size)
-            chunk_id = len(rows)
-            rows.append(
-                {
-                    "chunk_id": chunk_id,
-                    "contig": record["name"],
-                    "contig_length": record["length"],
-                    "start0": start0,
-                    "end0": end0,
-                    "length": end0 - start0,
-                    "region": f"{record['name']}:{start0 + 1}-{end0}",
-                    "source_fasta": str(source),
-                    "source_fai": str(fai),
-                    "chunk_fasta": f"chunks/chunk{chunk_id:05d}.fa",
-                    "case_dir": f"cases/chunk{chunk_id:05d}",
-                }
-            )
-            start0 = end0
+    for chunk in layout["chunks"]:
+        record = records[chunk["record_index"]]
+        chunk_id = chunk["chunk_id"]
+        rows.append({
+            "chunk_id": chunk_id,
+            "contig": record["name"],
+            "contig_length": record["length"],
+            "start0": chunk["start0"],
+            "end0": chunk["end0"],
+            "length": chunk["length"],
+            "region": f"{record['name']}:{chunk['start0'] + 1}-{chunk['end0']}",
+            "source_fasta": str(source),
+            "source_fai": "-",
+            "chunk_fasta": f"chunks/chunk{chunk_id:05d}.fa",
+            "case_dir": f"cases/chunk{chunk_id:05d}",
+            "record_index": chunk["record_index"],
+            "sequence_sha256": chunk["sequence_sha256"],
+        })
     if not rows:
-        raise RuntimeError("chunk plan is empty")
+        raise ValueError(
+            "source contains only empty records; restore its layout with assemble-fasta without GPUs"
+        )
 
     loads = [0] * args.ranks
     assigned: list[list[dict[str, object]]] = [[] for _ in range(args.ranks)]
@@ -217,13 +211,16 @@ def prepare_main() -> int:
         writer.writeheader()
         writer.writerows(assignment)
     manifest = {
-        "format": "genosarc-cluster-plan-v1",
+        "format": "genosarc-cluster-plan-v2",
         "genosarc_version": __version__,
         "genosarc_release": __release__,
         "source_fasta": str(source),
-        "source_bytes": source.stat().st_size,
+        "source_bytes": layout["source_bytes"],
         "source_sha256": source_sha,
-        "fai": str(fai),
+        "source_layout": "source_layout.json",
+        "source_layout_sha256": file_sha256(out_root / "source_layout.json"),
+        "source_sequence_index": "source_sequence_index.json",
+        "source_sequence_index_sha256": file_sha256(out_root / "source_sequence_index.json"),
         "chunk_size": args.chunk_size,
         "per_gpu_batch": args.per_gpu_batch,
         "ranks": args.ranks,
@@ -269,22 +266,55 @@ def slice_main() -> int:
     parser = argparse.ArgumentParser(
         description="Extract one indexed FASTA interval for a cluster job."
     )
-    parser.add_argument("--fasta", required=True)
-    parser.add_argument("--fai", required=True)
-    parser.add_argument("--contig", required=True)
-    parser.add_argument("--start0", required=True, type=int)
-    parser.add_argument("--end0", required=True, type=int)
+    parser.add_argument("--plan")
+    parser.add_argument("--chunk-id", type=int)
+    parser.add_argument("--fasta")
+    parser.add_argument("--fai")
+    parser.add_argument("--contig")
+    parser.add_argument("--start0", type=int)
+    parser.add_argument("--end0", type=int)
     parser.add_argument("--output", required=True)
     parser.add_argument("--line-width", type=int, default=80)
     args = parser.parse_args()
-    rows = read_fai(Path(args.fai))
-    if args.contig not in rows:
-        raise SystemExit(f"contig is absent from FAI: {args.contig}")
-    row = rows[args.contig]
-    if args.start0 < 0 or args.end0 <= args.start0 or args.end0 > int(row["length"]):
-        raise SystemExit("requested source interval is outside contig bounds")
-    with Path(args.fasta).open("rb") as source:
-        sequence = _copy_region(source, row, args.start0, args.end0)
+    if args.line_width <= 0:
+        parser.error("--line-width must be positive")
+    if args.plan:
+        if args.chunk_id is None or any(value is not None for value in (
+            args.fasta, args.fai, args.contig, args.start0, args.end0,
+        )):
+            parser.error("--plan requires --chunk-id and cannot be combined with FAI options")
+        plan_path = Path(args.plan)
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        if plan.get("format") != "genosarc-cluster-plan-v2":
+            raise ValueError("source slicing requires a v2 cluster plan")
+        row = next((item for item in plan["rows"] if item["chunk_id"] == args.chunk_id), None)
+        if row is None:
+            raise ValueError("chunk is absent from the source plan")
+        index_path = plan_path.parent / plan["source_sequence_index"]
+        if file_sha256(index_path) != plan["source_sequence_index_sha256"]:
+            raise ValueError("source sequence index SHA256 mismatch")
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+        if index["source_sha256"] != plan["source_sha256"]:
+            raise ValueError("source sequence index refers to a different source")
+        args.contig, args.start0, args.end0 = row["contig"], row["start0"], row["end0"]
+        sequence = read_source_region(
+            Path(plan["source_fasta"]), index, args.contig, args.start0, args.end0
+        )
+        if hashlib.sha256(sequence).hexdigest() != row["sequence_sha256"]:
+            raise ValueError("sliced source sequence SHA256 differs from the frozen plan")
+    else:
+        if args.chunk_id is not None or any(value is None for value in (
+            args.fasta, args.fai, args.contig, args.start0, args.end0,
+        )):
+            parser.error("provide --plan/--chunk-id or all five legacy FAI options")
+        rows = read_fai(Path(args.fai))
+        if args.contig not in rows:
+            raise SystemExit(f"contig is absent from FAI: {args.contig}")
+        row = rows[args.contig]
+        if args.start0 < 0 or args.end0 <= args.start0 or args.end0 > int(row["length"]):
+            raise SystemExit("requested source interval is outside contig bounds")
+        with Path(args.fasta).open("rb") as source:
+            sequence = _copy_region(source, row, args.start0, args.end0)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("wb") as handle:
@@ -553,6 +583,21 @@ def summarize_main() -> int:
             )
         except (OSError, json.JSONDecodeError):
             model_final_ok = False
+    whole_file_ok = False
+    whole_file_error = None
+    layout_bytes = None
+    try:
+        evidence = verify_whole_file_assembly(root, manifest)
+        layout_bytes = evidence["source_layout_bytes"]
+        whole_file_ok = True
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        whole_file_error = f"{type(exc).__name__}: {exc}"
+    coordinate_index_gzip = root / "whole_genome_coordinate_index.json.gz"
+    coordinate_index_bytes = coordinate_index_gzip.stat().st_size if coordinate_index_gzip.is_file() else None
+    bundle_bytes = (
+        total_archive_bytes + layout_bytes + coordinate_index_bytes
+        if layout_bytes is not None and coordinate_index_bytes is not None else None
+    )
     complete = (
         len(statuses) == args.expected_ranks
         and not failed_workers
@@ -562,6 +607,8 @@ def summarize_main() -> int:
         and global_index_ok
         and source_final_ok
         and model_final_ok
+        and whole_file_ok
+        and coordinate_index_bytes is not None
         and not (root / "abort_requested.txt").exists()
     )
     result = {
@@ -579,11 +626,20 @@ def summarize_main() -> int:
         "global_index_error": global_index_error,
         "source_final_sha256_ok": source_final_ok,
         "model_final_fingerprint_ok": model_final_ok,
+        "whole_source_file_roundtrip_ok": whole_file_ok,
+        "whole_source_file_error": whole_file_error,
         "total_sequence_bases": total_bases,
         "total_archive_bytes": total_archive_bytes,
         "archive_bits_per_sequence_base": (
             total_archive_bytes * 8 / total_bases if total_bases else None
         ),
+        "source_layout_bytes": layout_bytes,
+        "coordinate_index_gzip_bytes": coordinate_index_bytes,
+        "total_bundle_bytes": bundle_bytes,
+        "bundle_bits_per_sequence_base": (
+            bundle_bytes * 8 / total_bases if bundle_bytes is not None and total_bases else None
+        ),
+        "bundle_components": ["chunk_archives", "source_layout_metadata_and_events", "coordinate_index_gzip"],
         "sum_chunk_encode_seconds": encode_seconds,
         "sum_chunk_decode_seconds": decode_seconds,
         "job_started_epoch": started,

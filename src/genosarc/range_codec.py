@@ -878,6 +878,7 @@ def side_sample_from_streams(
         "header_lengths_values": decode_varints(side_streams["header_lengths"]),
         "event_types": side_streams["event_types"],
         "event_lengths_values": decode_varints(side_streams["event_lengths"]),
+        **({"event_endings": side_streams["event_endings"]} if "event_endings" in side_streams else {}),
         "n_positions": positions_from_deltas(side_streams["n_position_deltas"]),
         "other_positions": positions_from_deltas(side_streams["other_position_deltas"]),
         "other_chars": side_streams["other_chars"],
@@ -926,7 +927,9 @@ def build_archive(args) -> Dict[str, object]:
     archive_path = Path(args.archive)
     archive_path.parent.mkdir(parents=True, exist_ok=True)
     print("[READ] extracting FASTA sample", flush=True)
-    sample = read_fasta_sample(Path(args.fasta), args.max_sequence_chars)
+    from .fasta_codec import read_legacy_fasta_sample
+
+    sample = read_legacy_fasta_sample(Path(args.fasta), args.max_sequence_chars)
     acgt = sample["acgt"]
     print(
         "[READ] "

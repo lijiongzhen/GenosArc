@@ -5,10 +5,19 @@ the public Genos-1.2B genomic language model into integer CDFs and range-coded
 payloads. This repository is the publication-oriented extraction of the code
 used for the GigaScience Technical Note experiments.
 
-The repository is currently preparing the `1.0.0-rc4` release candidate. It contains the
+The repository is currently preparing the `1.0.0-rc5` release candidate. It contains the
 frozen whole-file codec, coordinate-contiguous wave scheduler, complete-file
 verification, coordinate indexes, indexed region extraction, and a generic
 60-rank x 8-GPU Muxi launcher.
+
+rc5 introduces byte-preserving FASTA layout in archive v2. Its CPU gate is
+separate from actual Muxi inference acceptance, which remains pending.
+See [the input contract](docs/FASTA_INPUT_CONTRACT.md) and
+[the rc5 gate](docs/RC5_CPU_GATE.md) for tested scope and the remaining gates.
+Distributed jobs also save a [source-layout companion](docs/SOURCE_LAYOUT_SPEC.md)
+and assemble the original full-file bytes after restoring all chunks. The CPU
+simulation tests remove the planning source before assembly; actual distributed
+GPU validation remains a separate gate.
 
 ## Frozen publication profile
 
@@ -52,14 +61,14 @@ statements rather than replacing either one.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --requirement environments/muxi-c550-rc4-requirements.txt
+python -m pip install --requirement environments/muxi-c550-rc5-requirements.txt
 python -m pip install --no-deps -e .
 ```
 
 Install the PyTorch build appropriate for the target accelerator separately.
 The supported v1 environment uses a MetaX-provided PyTorch build on C550.
 Publication runs then install the task-local packages from
-`environments/muxi-c550-rc4-requirements.txt`; the lock intentionally does not
+`environments/muxi-c550-rc5-requirements.txt`; the lock intentionally does not
 replace the vendor PyTorch stack. Compression and decompression accept only a
 local Genos-1.2B directory whose frozen metadata hashes match the release.
 
@@ -116,7 +125,7 @@ genosarc roundtrip \
 ```
 
 The generic publication launcher is under `cluster/muxi_60x8/`. It invokes
-only an installed `genosarc 1.0.0-rc4` executable and rejects another version;
+only an installed `genosarc 1.0.0-rc5` executable and rejects another version;
 it never imports source files from this checkout or an experiment directory.
 
 The frozen-release builder and the single-node 27 Mb Muxi acceptance workflow
@@ -127,13 +136,13 @@ wheel SHA256, schema lock, and frozen model revision and asset-set fingerprint.
 
 The publication writer is frozen to:
 
-- archive metadata: `genosarc-gfarcb` version 1;
-- physical archive: `GFARC_BLOCK_V1` with a canonical JSON header;
+- archive metadata: `genosarc-gfarcb` version 2, with v1 read compatibility;
+- physical archive: `GFARC_BLOCK_V2` with a canonical JSON header;
 - chunk coordinate index: `org.genosarc.chunk-coordinate-index` version 1;
 - global coordinate index: `org.genosarc.global-coordinate-index` version 1.
 
 All new indexes store archive references as relative paths. Full definitions
-and compatibility rules are in [`docs/FORMAT_SPEC.md`](docs/FORMAT_SPEC.md)
+and compatibility rules are in [`docs/FORMAT_SPEC_V2.md`](docs/FORMAT_SPEC_V2.md)
 and the machine-readable JSON Schemas under `schemas/`.
 The supported execution path and retained compatibility modules are described
 in [`docs/CODE_LAYOUT.md`](docs/CODE_LAYOUT.md).

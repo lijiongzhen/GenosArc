@@ -14,6 +14,7 @@ from typing import Any
 
 from .archive_codec import decode_compact_block_index, load_raw_blobs, read_archive
 from .schema import validate_chunk_index
+from .fasta_input import iter_fasta_lines
 
 
 def sha256_file(path: Path) -> str:
@@ -36,10 +37,10 @@ def scan_boundary_positions(fasta: Path, targets: list[int]) -> tuple[dict[int, 
     other_seen = 0
 
     with fasta.open("rb") as handle:
-        for line in handle:
-            if line.startswith(b">"):
+        for line in iter_fasta_lines(handle):
+            if line.name is not None:
                 continue
-            for raw in line.strip():
+            for raw in line.content:
                 upper = raw - 32 if 97 <= raw <= 122 else raw
                 if upper in b"ACGT":
                     while target_index < len(wanted) and wanted[target_index] == acgt_seen:

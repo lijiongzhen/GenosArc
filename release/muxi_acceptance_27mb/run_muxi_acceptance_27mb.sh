@@ -25,7 +25,7 @@ SOURCE_FASTA=${SOURCE_FASTA:-}
 EXPECTED_SOURCE_SHA256=${EXPECTED_SOURCE_SHA256:-ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce}
 MODEL=${MODEL:-}
 BASE_PYTHON=${BASE_PYTHON:-python}
-RUNTIME_REQUIREMENTS=${RUNTIME_REQUIREMENTS:-${REPO_ROOT}/environments/muxi-c550-rc4-requirements.txt}
+RUNTIME_REQUIREMENTS=${RUNTIME_REQUIREMENTS:-${REPO_ROOT}/environments/muxi-c550-rc5-requirements.txt}
 CHUNK_TIMEOUT_SECONDS=${CHUNK_TIMEOUT_SECONDS:-10800}
 PHASE_STARTUP_TIMEOUT_SECONDS=${PHASE_STARTUP_TIMEOUT_SECONDS:-1800}
 STALL_TIMEOUT_SECONDS=${STALL_TIMEOUT_SECONDS:-1800}
@@ -130,7 +130,7 @@ timeout --signal=TERM --kill-after=30 "${BOOTSTRAP_TIMEOUT_SECONDS}" \
     "${OUT_ROOT}/venv/bin/python" -m pip install --no-deps "${WHEEL}" \
     > "${OUT_ROOT}/logs/wheel_install.log" 2>&1
 version=$(timeout 60 "${GENOSARC_BIN}" --version)
-[[ "${version}" == "genosarc 1.0.0-rc4" ]] || {
+[[ "${version}" == "genosarc 1.0.0-rc5" ]] || {
     echo "[FAIL] unexpected installed version: ${version}"; exit 2;
 }
 timeout 120 "${OUT_ROOT}/venv/bin/python" - "${RUNTIME_REQUIREMENTS}" <<'PY'

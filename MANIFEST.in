@@ -9,3 +9,4 @@ recursive-include environments *.json *.md *.txt *.yml
 recursive-include schemas *.json *.md
 recursive-include cluster *.sh *.md
 recursive-include release *.sh *.py *.md *.txt
+recursive-include validation *.py *.json *.md

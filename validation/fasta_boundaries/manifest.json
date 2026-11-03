@@ -1,0 +1,468 @@
+{
+  "cases": [
+    {
+      "case_id": "layout_lf_final_fixed_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 248,
+      "input_sha256": "3397a23fb34d59eff2a4b0cd6757dd7e94446f1312a976e3155b694969296fc0"
+    },
+    {
+      "case_id": "layout_lf_final_fixed_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 246,
+      "input_sha256": "72c31e7af57150a36abea45a201357540e82862894877cb3a6d2cf9a12188e70"
+    },
+    {
+      "case_id": "layout_lf_final_variable_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 256,
+      "input_sha256": "faa6849bc5188e024cff02c50851ef4d912118dbf54787660981f0a63c9c2a5c"
+    },
+    {
+      "case_id": "layout_lf_final_variable_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 254,
+      "input_sha256": "7517ca62489aa762c7cc4382d1f65c2fd0b48ec178d8b3af706c8b4b9b0fc947"
+    },
+    {
+      "case_id": "layout_lf_no_final_fixed_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 247,
+      "input_sha256": "55513c4a2691ffd7ce92db4cbaf357eab6b295fecf24af7aed6a5ed1f6b00da2"
+    },
+    {
+      "case_id": "layout_lf_no_final_fixed_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 245,
+      "input_sha256": "82f257ec8cab4c3908dcd69a169d7b09aa4e3147efd599285fe604909c3cea59"
+    },
+    {
+      "case_id": "layout_lf_no_final_variable_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 255,
+      "input_sha256": "3ac24d31f0b09e2e43cc62cb08b08edb4715941d8c0bd9a6149b18e7c39b9e18"
+    },
+    {
+      "case_id": "layout_lf_no_final_variable_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 253,
+      "input_sha256": "2372de847ebbffa83c4dfdb29665c2c531c967a2ad2521181abb0e7a0f29eb2a"
+    },
+    {
+      "case_id": "layout_crlf_final_fixed_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 253,
+      "input_sha256": "c7f5a10745805fd395d78a34ad8b31eff0d9b00b9c23b51a92ed6a3553b08ba1"
+    },
+    {
+      "case_id": "layout_crlf_final_fixed_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 251,
+      "input_sha256": "4b1a8bb34ab97b0a236353545d0184727f05627cc3d06d587ded74889c6f45ff"
+    },
+    {
+      "case_id": "layout_crlf_final_variable_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 269,
+      "input_sha256": "7874528feb2aaa46f8c6f9d87ec918c193dc13b5c436d2b4efd449329c0a90f9"
+    },
+    {
+      "case_id": "layout_crlf_final_variable_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 267,
+      "input_sha256": "881eebb7c96ca6d3dc849483caab09360223cc15ba6393492e0abe7a249a2aba"
+    },
+    {
+      "case_id": "layout_crlf_no_final_fixed_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 251,
+      "input_sha256": "b3e764fda47eca93fa01f39db8dd5f2a4fcdf30d4603a08ac8bd35f45002b948"
+    },
+    {
+      "case_id": "layout_crlf_no_final_fixed_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 249,
+      "input_sha256": "e9cdc94f8660c19def93cab34e6eb57a16126e78324b780eeea3638e416f3dde"
+    },
+    {
+      "case_id": "layout_crlf_no_final_variable_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 267,
+      "input_sha256": "9b55cd671db63378dc6920d79e021085f615f72673f545cfc9ea93304b54ef08"
+    },
+    {
+      "case_id": "layout_crlf_no_final_variable_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 265,
+      "input_sha256": "d8c339b7342ec81057b1a3d9cf1aaef9d992ad88b74107bdc9cf000c82e78473"
+    },
+    {
+      "case_id": "layout_mixed_final_fixed_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 251,
+      "input_sha256": "f4b60e4cc34bcb4ec6b2810dd9a1142f97f5215b470f7c3ff1cc146ffdc2271f"
+    },
+    {
+      "case_id": "layout_mixed_final_fixed_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 249,
+      "input_sha256": "c0e0297d31d85424c0e6362be558db4d43c20f1dfc8eab7a0729ff74ead2781b"
+    },
+    {
+      "case_id": "layout_mixed_final_variable_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 263,
+      "input_sha256": "ee29851ac5ed36644fefe86e3631630364dfd4c8d1e919611b586877ab172d44"
+    },
+    {
+      "case_id": "layout_mixed_final_variable_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 261,
+      "input_sha256": "f960f02a0659df3ad484717fac0590492bf76e3d5eccb63523e810fb2780767c"
+    },
+    {
+      "case_id": "layout_mixed_no_final_fixed_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 249,
+      "input_sha256": "f6e4bb56fb75685f6bc9894bd805198754ee23487501722a0b67930664a71a1e"
+    },
+    {
+      "case_id": "layout_mixed_no_final_fixed_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 247,
+      "input_sha256": "2e552e7c16bae6b9375d20ba1d567482319ac404ce6da43e759a4d3352857be7"
+    },
+    {
+      "case_id": "layout_mixed_no_final_variable_acgt",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 261,
+      "input_sha256": "3f86f6267a5ebdbf7be020cdaebe03cd4d81819ca9b695f27aeef4dc8c9ee9cc"
+    },
+    {
+      "case_id": "layout_mixed_no_final_variable_iupac",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 259,
+      "input_sha256": "bacd0b40dad058cf756ec39d8dbfa2d1c28c2850bc57f6915d3cf656fc7615b2"
+    },
+    {
+      "case_id": "header_ascii",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 44,
+      "input_sha256": "c31186795cebbc1ce986dc542c891b8da39af2b0bc93c5ab31f2f52762343a3a"
+    },
+    {
+      "case_id": "header_utf8",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 49,
+      "input_sha256": "f2530556149543a0e1dfdf14deddcc000275fbb715f1f28d9db606f881ed36ae"
+    },
+    {
+      "case_id": "multiple_records",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 44,
+      "input_sha256": "125f993d445da14d9d9d20bbc3d575e40ab7961b85937f07ce64d2f3e4362669"
+    },
+    {
+      "case_id": "empty_first",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 18,
+      "input_sha256": "757acbb9e8e08efe38d30046cbd9fae10017504d2f8c610be40bc295544ed7d0"
+    },
+    {
+      "case_id": "empty_middle",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 27,
+      "input_sha256": "22214d21231c8c2cfd29543de935dec89ef88053fad78d6b3d2d6218c1e8e760"
+    },
+    {
+      "case_id": "empty_last",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 17,
+      "input_sha256": "f9b5a3ab18df4d715f8c502046bdef2b902f8ddfb804740db3af301a8dcc2499"
+    },
+    {
+      "case_id": "all_records_empty",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 16,
+      "input_sha256": "35bc6d4093899bf069fe33543fc4f912cc4103fa391f0cc6d5b7d15025d26634"
+    },
+    {
+      "case_id": "n_only",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 16,
+      "input_sha256": "999039a797439a5b0675f3daecfafd8cdde5cc607adcc1c2447c120f323f5cb1"
+    },
+    {
+      "case_id": "iupac_only",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 28,
+      "input_sha256": "6baa81f52058cb289871dfa3f38b0ec9b4996a122f890b03e3117195d020f05c"
+    },
+    {
+      "case_id": "blank_leading",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 14,
+      "input_sha256": "b56e61ff2e006963c6085a416429aaf84f6207513fd2823e7c33c8abdcaca707"
+    },
+    {
+      "case_id": "blank_internal",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 14,
+      "input_sha256": "e55d79f603bffb078a9bfbc7da315da94100e7cdc50440f0ecac3bad013e7609"
+    },
+    {
+      "case_id": "blank_trailing",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 14,
+      "input_sha256": "ec142911b55d2519b4617e174af5a4d7a6a135c6175a70877ee5e4d14321d361"
+    },
+    {
+      "case_id": "empty_file",
+      "error_contains": "no records",
+      "expectation": "reject",
+      "input_bytes": 0,
+      "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "case_id": "blank_only",
+      "error_contains": "no records",
+      "expectation": "reject",
+      "input_bytes": 3,
+      "input_sha256": "7393ba4f11e19a5f6bee10ed995b0d959a52c4470855f6d68d4d1e34e26cb70f"
+    },
+    {
+      "case_id": "before_header",
+      "error_contains": "before the first",
+      "expectation": "reject",
+      "input_bytes": 14,
+      "input_sha256": "5879456b4e004d7321e2ddde705f8b0ceef57d8b804b0bca6a70bc66766b0227"
+    },
+    {
+      "case_id": "empty_identifier",
+      "error_contains": "empty FASTA record name",
+      "expectation": "reject",
+      "input_bytes": 9,
+      "input_sha256": "071d6a860c9da58025824f3c26cd04687e630211e65fdc185ee00ba2d188e64e"
+    },
+    {
+      "case_id": "duplicate_identifiers",
+      "error_contains": "duplicate",
+      "expectation": "reject",
+      "input_bytes": 26,
+      "input_sha256": "171145dba1d025a43a839c41568a77fa483cbfd252ac612b17125d8ec58078af"
+    },
+    {
+      "case_id": "invalid_utf8_header",
+      "error_contains": "valid UTF-8",
+      "expectation": "reject",
+      "input_bytes": 13,
+      "input_sha256": "7b56fbaea067f89d4e9262c3e4e89f845ac6c7a6b1c4c8aa936681aa38bb66ba"
+    },
+    {
+      "case_id": "header_control",
+      "error_contains": "control character",
+      "expectation": "reject",
+      "input_bytes": 16,
+      "input_sha256": "6b44384e9b0a345be24585adf83e71bd67d7be4b5fa2f3e022ff6b6be3ebd368"
+    },
+    {
+      "case_id": "nonascii_sequence",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 14,
+      "input_sha256": "f79a788780308587abf7512646b7fa0bdc0cd9233780d2f81b3121b49e80ec23"
+    },
+    {
+      "case_id": "bom",
+      "error_contains": "before the first",
+      "expectation": "reject",
+      "input_bytes": 14,
+      "input_sha256": "4cb72cabd5636a34d09dca0e0e6842168d8088563ab9b7c70c7881e662ca906c"
+    },
+    {
+      "case_id": "bare_cr",
+      "error_contains": "bare CR",
+      "expectation": "reject",
+      "input_bytes": 11,
+      "input_sha256": "69924bea1183edbb9594150f2f26f656f45944853fcfbd2ed8aae39f0da7e527"
+    },
+    {
+      "case_id": "sequence_space",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 14,
+      "input_sha256": "464a03e398e70a23d10626dab835dcbcee1f0626941f8a6d5b91494ba6b74557"
+    },
+    {
+      "case_id": "sequence_tab",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 12,
+      "input_sha256": "b61f1df06fcda7ad7a48eddb17295b26065820639cd4999ea8022e4cadcf8180"
+    },
+    {
+      "case_id": "sequence_nul",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 12,
+      "input_sha256": "aac8f3a1e6faa4f56600d694c5de1b2e312d9b44293aed86e478e90168fb78c0"
+    },
+    {
+      "case_id": "sequence_question",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 12,
+      "input_sha256": "7aeabcf3b88ab18fb487bbfe03418e00fe1d9eb489976c0e93820f4ee08464fa"
+    },
+    {
+      "case_id": "sequence_gap",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 12,
+      "input_sha256": "d8bb764717a2ce2351c57ab1529ab371826a4088e1ace6cba940b9c35f27da22"
+    },
+    {
+      "case_id": "sequence_dot",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 12,
+      "input_sha256": "667f49c6904cdb3d4e67a329bbcdeae3a888dd958548b6d69c853f95a3466ad3"
+    },
+    {
+      "case_id": "sequence_star",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 12,
+      "input_sha256": "0d7b1c0233ef3b84ed45ab699e61777c7218e3640a45c76b3e8c52ff63d11ffe"
+    },
+    {
+      "case_id": "sequence_non_iupac",
+      "error_contains": "unsupported sequence byte",
+      "expectation": "reject",
+      "input_bytes": 12,
+      "input_sha256": "9b263c8ff998b024634d4413f1dd43c8309c75565dbbb5af52040fa161a9eb74"
+    },
+    {
+      "case_id": "acgt_length_63",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 82,
+      "input_sha256": "c51b31dbcfa377803de067cfb6b816c9e8cae040ce192d200c800e27f5e0d80d"
+    },
+    {
+      "case_id": "acgt_length_64",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 83,
+      "input_sha256": "2b7fb1e9dcd1ddbb9509084b7290e33f160d7418797adc38dbe3f7523a46c1ba"
+    },
+    {
+      "case_id": "acgt_length_65",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 84,
+      "input_sha256": "12d3f3309a5cedd5a10f8f9a2417724c4474e820c30001366680aba99f534989"
+    },
+    {
+      "case_id": "acgt_length_4095",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 4248,
+      "input_sha256": "1f71d44661d58755d330f7ef1ad05343cb391094d4512d1094b37012ea256d3b"
+    },
+    {
+      "case_id": "acgt_length_4096",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 4249,
+      "input_sha256": "ef18aa12ac30259ecf014a5adb04f96c17e1538b0ef43e5dff151f3341d65c8a"
+    },
+    {
+      "case_id": "acgt_length_4097",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 4250,
+      "input_sha256": "5f81336fe7d206f552a4148bcd7850d6f24bd3ceeede623ab676877bd90d1645"
+    },
+    {
+      "case_id": "acgt_length_8191",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 8480,
+      "input_sha256": "d26c01c69332c8ad076fc398f5f79d3900ceb0dadd533957efba321cd37bc0fe"
+    },
+    {
+      "case_id": "acgt_length_8192",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 8481,
+      "input_sha256": "378194da1701c3c84d2b96322568b6784a2bf07d57f382c4491daa23051c49e1"
+    },
+    {
+      "case_id": "acgt_length_8193",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 8482,
+      "input_sha256": "217378f958df3ce3ceb2727638e53e8acf0dfdfacf09b7c403a61daed45872c0"
+    },
+    {
+      "case_id": "acgt_length_1314815",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 1358658,
+      "input_sha256": "e50438f37a7767be00bc53b2153f93c8dbcd4557fc0ea4b1d530d5efdfea9ce4"
+    },
+    {
+      "case_id": "acgt_length_1314816",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 1358659,
+      "input_sha256": "58f870093d474671f6df9c714bc3bf03384ce5923873e49031b5589abe2c64e4"
+    },
+    {
+      "case_id": "acgt_length_1314817",
+      "error_contains": "",
+      "expectation": "accept",
+      "input_bytes": 1358660,
+      "input_sha256": "d9d51c19bcc76242e9ecc49b3646b6e6beda476d2a1d7d8e255d0f7d9358d5de"
+    }
+  ],
+  "format": "genosarc-fasta-boundary-cases-v1",
+  "input_contract": "genosarc-fasta-input-v1"
+}

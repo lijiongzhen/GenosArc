@@ -27,6 +27,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from .fasta_codec import (  # noqa: E402
     read_fasta_sample,
+    read_legacy_fasta_sample,
     reconstruct_full_fasta,
 )
 from .range_codec import (  # noqa: E402
@@ -47,6 +48,7 @@ from .range_codec import (  # noqa: E402
 
 
 MAGIC = b"GFARC_BLOCK_V1\n"
+MAGIC_V2 = b"GFARC_BLOCK_V2\n"
 MAGIC_V2B = b"GFARC_BLOCK_V2B\n"
 SYMBOL_TO_BASE = "ACGT"
 BASE_TO_SYMBOL = {base: idx for idx, base in enumerate(SYMBOL_TO_BASE)}
@@ -374,9 +376,14 @@ def decode_compact_block_index(
 
 
 def write_archive(path: Path, metadata: Dict[str, object], blobs: Dict[str, bytes]) -> None:
+    version = int(metadata["version"])
+    if version not in (1, 2):
+        raise ValueError(f"unsupported JSON archive version: {version}")
+    if version == 1 and "event_endings" in blobs:
+        raise ValueError("byte-preserving line endings require archive v2")
     header = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
     with path.open("wb") as handle:
-        handle.write(MAGIC)
+        handle.write(MAGIC_V2 if version == 2 else MAGIC)
         handle.write(struct.pack("<Q", len(header)))
         handle.write(header)
         for blob_meta in metadata["blobs"]:
@@ -530,6 +537,8 @@ def metadata_from_binary_header(header: bytes) -> Dict[str, object]:
 
 
 def write_archive_v2b(path: Path, metadata: Dict[str, object], blobs: Dict[str, bytes]) -> None:
+    if "event_endings" in blobs:
+        raise ValueError("legacy V2B cannot preserve line endings; use the v2 JSON writer")
     header = binary_header_from_metadata(metadata)
     with path.open("wb") as handle:
         handle.write(MAGIC_V2B)
@@ -545,11 +554,16 @@ def read_archive(path: Path) -> Tuple[Dict[str, object], Dict[str, bytes]]:
         if magic == MAGIC_V2B:
             header_len = struct.unpack("<I", handle.read(4))[0]
             metadata = metadata_from_binary_header(handle.read(header_len))
-        elif magic.startswith(MAGIC):
+        elif magic.startswith((MAGIC, MAGIC_V2)):
             remainder = magic[len(MAGIC) :]
             header_len_bytes = remainder + handle.read(8 - len(remainder))
             header_len = struct.unpack("<Q", header_len_bytes)[0]
             metadata = json.loads(handle.read(header_len).decode("utf-8"))
+            expected_version = 2 if magic.startswith(MAGIC_V2) else 1
+            if (
+                expected_version == 2 or metadata.get("format") == "genosarc-gfarcb"
+            ) and int(metadata.get("version", 1)) != expected_version:
+                raise ValueError("archive magic and metadata version disagree")
         else:
             raise ValueError(f"bad block archive magic: {magic!r}")
         blobs: Dict[str, bytes] = {}
@@ -944,7 +958,7 @@ def encode_archive(args: argparse.Namespace) -> Dict[str, object]:
     start_total = time.time()
     archive = Path(args.archive)
     archive.parent.mkdir(parents=True, exist_ok=True)
-    sample = read_fasta_sample(Path(args.fasta), args.max_sequence_chars)
+    sample = read_legacy_fasta_sample(Path(args.fasta), args.max_sequence_chars)
     acgt = sample["acgt"]
     print(
         "[READ] "
@@ -1148,7 +1162,11 @@ def encode_archive(args: argparse.Namespace) -> Dict[str, object]:
     return metadata
 
 
-def raw_side_sample(raw: Dict[str, bytes], total_sequence_chars: int) -> Dict[str, object]:
+def raw_side_sample(
+    raw: Dict[str, bytes], total_sequence_chars: int, *, version: int = 1
+) -> Dict[str, object]:
+    if version == 2 and "event_endings" not in raw:
+        raise ValueError("archive v2 is missing the event_endings layout stream")
     side = side_sample_from_streams(
         {
             "headers": raw["headers"],
@@ -1172,6 +1190,7 @@ def raw_side_sample(raw: Dict[str, bytes], total_sequence_chars: int) -> Dict[st
         "other_positions": side["other_positions"],
         "other_chars": raw["other_chars"],
         "lowercase_positions": side["lowercase_positions"],
+        **({"event_endings": raw["event_endings"]} if "event_endings" in raw else {}),
     }
 
 

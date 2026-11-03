@@ -41,9 +41,9 @@ class CliClusterVerifyTest(unittest.TestCase):
             ("genosarc.acceptance", "main"),
         )
 
-    def test_rc4_release_version(self) -> None:
-        self.assertEqual(__version__, "1.0.0rc4")
-        self.assertEqual(__release__, "1.0.0-rc4")
+    def test_rc5_release_version(self) -> None:
+        self.assertEqual(__version__, "1.0.0rc5")
+        self.assertEqual(__release__, "1.0.0-rc5")
         self.assertEqual(PINNED_MODEL_REVISION, MODEL_REVISION)
 
     def test_muxi_launchers_include_bounded_startup_and_determinism(self) -> None:
@@ -186,7 +186,7 @@ class CliClusterVerifyTest(unittest.TestCase):
                 self.assertEqual(runtime_check_main(), 0)
             payload = json.loads(report.read_text())
             self.assertEqual(payload["format"], "genosarc-runtime-report-v1")
-            self.assertEqual(payload["genosarc_release"], "1.0.0-rc4")
+            self.assertEqual(payload["genosarc_release"], "1.0.0-rc5")
             self.assertEqual(payload["gpus"], {"count": 1, "names": ["MetaX C550"]})
             self.assertEqual(payload["requirements"]["mismatches"], {})
             self.assertEqual(
@@ -207,6 +207,7 @@ class CliClusterVerifyTest(unittest.TestCase):
                 *(
                     (name, data, "raw")
                     for name, data in sample["side_streams"].items()
+                    if name != "event_endings"
                 ),
             ]
             blobs = {}

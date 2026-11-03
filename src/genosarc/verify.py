@@ -19,6 +19,7 @@ from .codec_commands import (
     decompress_archive,
 )
 from .schema import validate_archive_metadata
+from .fasta_codec import validate_fasta_side_sample
 
 
 REQUIRED_BLOBS = {
@@ -48,7 +49,8 @@ def verify_structure(path: Path) -> dict[str, object]:
     metadata, stored = read_archive(path)
     validate_archive_metadata(metadata)
     raw = load_raw_blobs(metadata, stored)
-    missing = sorted(REQUIRED_BLOBS - set(raw))
+    required = REQUIRED_BLOBS | ({"event_endings"} if metadata["version"] == 2 else set())
+    missing = sorted(required - set(raw))
     if missing:
         raise ValueError(f"archive is missing required blobs: {missing}")
     codec = metadata["codec"]
@@ -91,7 +93,10 @@ def verify_structure(path: Path) -> dict[str, object]:
         raise ValueError("block ranges do not exactly cover block_ranges blob")
     if anchor_cursor != len(raw["packed_anchors"]):
         raise ValueError("block anchors do not exactly cover packed_anchors blob")
-    sample = raw_side_sample(raw, int(metadata["sample"]["total_sequence_chars"]))
+    sample = raw_side_sample(
+        raw, int(metadata["sample"]["total_sequence_chars"]), version=int(metadata["version"])
+    )
+    validate_fasta_side_sample(sample)
     observed_side = {
         "n_bases": len(sample["n_positions"]),
         "other_bases": len(sample["other_positions"]),
@@ -110,8 +115,16 @@ def verify_structure(path: Path) -> dict[str, object]:
         != total
     ):
         raise ValueError("ACGT, N, and other-symbol counts do not sum to total sequence bases")
+    if metadata["version"] == 2:
+        from .fasta_input import LINE_ENDINGS
+
+        original_bytes = len(sample["headers"]) + total + sum(
+            len(LINE_ENDINGS[code]) for code in sample["event_endings"]
+        )
+        if original_bytes != int(metadata["sample"]["original_bytes"]):
+            raise ValueError("layout byte count does not match original_bytes")
     return {
-        "schema": "genosarc-gfarcb/v1",
+        "schema": f"genosarc-gfarcb/v{metadata['version']}",
         "archive_sha256": sha256_file(path),
         "archive_bytes": path.stat().st_size,
         "stored_blob_checksums": "pass",

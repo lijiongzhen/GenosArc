@@ -39,7 +39,7 @@ from .archive_codec import (  # noqa: E402
     stable_cdf_from_logits,
     write_archive_v2b,
 )
-from .fasta_codec import read_fasta_sample, reconstruct_full_fasta  # noqa: E402
+from .fasta_codec import read_legacy_fasta_sample, reconstruct_full_fasta  # noqa: E402
 from .range_codec import (  # noqa: E402
     decode_symbol,
     load_codec_model,
@@ -207,7 +207,7 @@ def encode_archive_batched(args: argparse.Namespace) -> Dict[str, Any]:
     start_total = time.time()
     out_dir = Path(args.out_dir)
     archive = out_dir / "sample.batched.gfarcb"
-    sample = read_fasta_sample(Path(args.fasta), args.max_sequence_chars)
+    sample = read_legacy_fasta_sample(Path(args.fasta), args.max_sequence_chars)
     acgt = sample["acgt"]
     items = block_items_from_acgt(acgt, args.block_size, args.anchor_len)
     print(

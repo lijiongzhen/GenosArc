@@ -24,7 +24,7 @@ SUPERVISOR_STATE_FILE=${SUPERVISOR_STATE_FILE:-}
 manifest=${OUT_ROOT}/chunk_manifest.tsv
 manifest_row=$(awk -F '\t' -v id="${CHUNK_ID}" 'NR>1 && $1==id {print; exit}' "${manifest}")
 [[ -n "${manifest_row}" ]] || { echo "[FAIL] chunk ${CHUNK_ID} absent from manifest"; exit 2; }
-IFS=$'\t' read -r _ CONTIG _ START0 END0 LENGTH REGION _ SOURCE_FAI CHUNK_FASTA_REL CASE_DIR_REL <<< "${manifest_row}"
+IFS=$'\t' read -r _ CONTIG _ START0 END0 LENGTH REGION _ SOURCE_FAI CHUNK_FASTA_REL CASE_DIR_REL _ <<< "${manifest_row}"
 CHUNK_FASTA=${OUT_ROOT}/${CHUNK_FASTA_REL}
 CASE_DIR=${OUT_ROOT}/${CASE_DIR_REL}
 ARCHIVE=${CASE_DIR}/sample.gfarcb
@@ -235,8 +235,8 @@ if [[ -f "${GLOBAL_ABORT_FILE}" ]]; then
 fi
 if (( status == 0 )); then
     run_watched slice "${GENOSARC_BIN}" slice-fasta \
-        --fasta "${SOURCE_FASTA}" --fai "${SOURCE_FAI}" --contig "${CONTIG}" \
-        --start0 "${START0}" --end0 "${END0}" --output "${CHUNK_FASTA}"
+        --plan "${OUT_ROOT}/chunk_manifest.json" --chunk-id "${CHUNK_ID}" \
+        --output "${CHUNK_FASTA}"
     status=$?
     (( status == 0 )) || reason=${LAST_RUN_FAILURE:-slice_failed}
 fi

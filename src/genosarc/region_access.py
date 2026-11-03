@@ -68,12 +68,14 @@ def reconstruct_unit(decoded_acgt: bytes, side: dict[str, Any], unit: dict[str, 
     start = int(unit["chunk_sequence_start0"])
     end = int(unit["chunk_sequence_end0"])
     out = bytearray(end - start)
+    filled = bytearray(end - start)
 
     n_positions = side["n_positions"]
     n_left = int(unit.get("n_ordinal_start", bisect.bisect_left(n_positions, start)))
     n_right = int(unit.get("n_ordinal_end", bisect.bisect_left(n_positions, end)))
     for position in n_positions[n_left:n_right]:
         out[int(position) - start] = ord("N")
+        filled[int(position) - start] = 1
 
     other_positions = side["other_positions"]
     other_chars = side["other_chars"]
@@ -85,10 +87,11 @@ def reconstruct_unit(decoded_acgt: bytes, side: dict[str, Any], unit: dict[str, 
     )
     for ordinal in range(other_left, other_right):
         out[int(other_positions[ordinal]) - start] = other_chars[ordinal]
+        filled[int(other_positions[ordinal]) - start] = 1
 
     acgt_offset = 0
     for position, value in enumerate(out):
-        if value == 0:
+        if not filled[position]:
             if acgt_offset >= len(decoded_acgt):
                 raise RuntimeError("decoded ACGT stream ended before unit reconstruction")
             out[position] = decoded_acgt[acgt_offset]
@@ -136,7 +139,10 @@ class ArchiveBundleStore:
             "metadata": metadata,
             "raw": raw,
             "tasks": build_block_tasks(metadata, raw),
-            "side": raw_side_sample(raw, int(metadata["sample"]["total_sequence_chars"])),
+            "side": raw_side_sample(
+                raw, int(metadata["sample"]["total_sequence_chars"]),
+                version=int(metadata["version"]),
+            ),
         }
         self.bundles[chunk_id] = bundle
         return bundle

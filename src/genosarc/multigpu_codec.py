@@ -38,6 +38,7 @@ from .archive_codec import (  # noqa: E402
     make_blob,
     raw_side_sample,
     read_archive,
+    write_archive,
     write_archive_v2b,
 )
 from .archive_codec import load_raw_blobs  # noqa: E402
@@ -408,7 +409,7 @@ def run_encode_multigpu(
     archive = Path(getattr(args, "archive", "") or out_dir / "sample.gfarcb")
     archive.parent.mkdir(parents=True, exist_ok=True)
     shard_function = shard_function or shard_round_robin
-    archive_writer = archive_writer or write_archive_v2b
+    archive_writer = archive_writer or write_archive
     sample = read_fasta_sample(Path(args.fasta), args.max_sequence_chars)
     acgt = sample["acgt"]
     items = block_items_from_acgt(acgt, args.block_size, args.anchor_len)
@@ -507,8 +508,8 @@ def run_encode_multigpu(
 
     metadata: Dict[str, Any] = {
         "format": "genosarc-gfarcb",
-        "version": 1,
-        "physical_format": "GFARC_BLOCK_V1-json-header",
+        "version": 2,
+        "physical_format": "GFARC_BLOCK_V2-json-header",
         "model": {
             "repository": args.model_repository,
             "revision": args.model_revision,
@@ -537,7 +538,10 @@ def run_encode_multigpu(
             "lowercase_bases": len(sample["lowercase_positions"]),
             "records": int(sample["records"]),
             "seq_lines": int(sample["seq_lines"]),
-            "original_sha256": sha256_hex(sample["original"]),
+            "original_sha256": sample["original_sha256"],
+            "original_bytes": sample["original_bytes"],
+            "input_contract": sample["input_contract"],
+            "input_scope": sample["input_scope"],
             "acgt_sha256": sha256_hex(acgt),
         },
         "block_count": len(blocks),
@@ -571,10 +575,13 @@ def run_encode_multigpu(
         {
             "archive": str(archive),
             "archive_bytes": archive_bytes,
-            "archive_bits_per_total_base": archive_bytes * 8 / int(sample["total_sequence_chars"]),
-            "archive_bits_per_acgt_base": archive_bytes * 8 / len(acgt) if acgt else 0.0,
+            "archive_bits_per_total_base": (
+                archive_bytes * 8 / int(sample["total_sequence_chars"])
+                if sample["total_sequence_chars"] else None
+            ),
+            "archive_bits_per_acgt_base": archive_bytes * 8 / len(acgt) if acgt else None,
             "range_bytes": len(block_ranges),
-            "range_bits_per_acgt_base": len(block_ranges) * 8 / len(acgt) if acgt else 0.0,
+            "range_bits_per_acgt_base": len(block_ranges) * 8 / len(acgt) if acgt else None,
             "packed_anchor_raw_bytes": len(packed_anchors),
             "block_index_compact_raw_bytes": len(block_index),
             "blocks_full": [asdict(block) for block in blocks],
@@ -656,8 +663,13 @@ def run_decode_multigpu(
     payloads.sort(key=lambda item: item[0])
     acgt = b"".join(payload for _idx, payload in payloads)
     sample_meta = metadata["sample"]
-    side_sample = raw_side_sample(raw, int(sample_meta["total_sequence_chars"]))
+    side_sample = raw_side_sample(
+        raw, int(sample_meta["total_sequence_chars"]),
+        version=2 if metadata.get("physical_format") == "GFARC_BLOCK_V2-json-header" else 1,
+    )
     restored = reconstruct_full_fasta(acgt, side_sample)
+    if "original_bytes" in sample_meta and len(restored) != int(sample_meta["original_bytes"]):
+        raise ValueError("restored FASTA byte count differs from archive source byte count")
     out_fasta = Path(getattr(args, "out_fasta", "") or Path(args.out_dir) / "decoded.fa")
     out_fasta.parent.mkdir(parents=True, exist_ok=True)
     out_fasta.write_bytes(restored)

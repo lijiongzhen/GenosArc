@@ -29,6 +29,8 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from .fasta_input import INPUT_CONTRACT, LINE_ENDINGS, iter_fasta_lines
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
@@ -197,10 +199,13 @@ def deltas_from_positions(positions: List[int]) -> bytes:
 
 
 def read_fasta_sample(path: Path, max_sequence_chars: Optional[int]):
+    if max_sequence_chars is not None and max_sequence_chars <= 0:
+        raise ValueError("max_sequence_chars must be positive")
     headers = bytearray()
     header_lengths: List[int] = []
     event_types = bytearray()
     event_lengths: List[int] = []
+    event_endings = bytearray()
     acgt = bytearray()
     n_positions: List[int] = []
     other_positions: List[int] = []
@@ -211,48 +216,56 @@ def read_fasta_sample(path: Path, max_sequence_chars: Optional[int]):
     records = 0
     seq_lines = 0
 
-    with path.open("rt", encoding="utf-8", errors="replace") as handle:
-        for line in handle:
-            if line.startswith(">"):
-                header = line.rstrip("\n\r").encode("utf-8", errors="replace")
+    with path.open("rb") as handle:
+        for line in iter_fasta_lines(handle):
+            if line.name is not None:
+                header = line.content
                 headers.extend(header)
                 header_lengths.append(len(header))
                 event_types.append(ord("H"))
                 event_lengths.append(len(header))
-                original.extend(header + b"\n")
+                event_endings.append(LINE_ENDINGS.index(line.ending))
+                original.extend(line.raw)
                 records += 1
                 continue
 
-            stripped = line.rstrip("\n\r")
+            stripped = line.content
+            ending = line.ending
+            selected_raw = line.raw
             if max_sequence_chars is not None:
                 remaining = max_sequence_chars - total
                 if remaining <= 0:
                     break
-                stripped = stripped[:remaining]
-            if stripped == "":
+                if len(stripped) > remaining:
+                    stripped = stripped[:remaining]
+                    ending = b""
+                    selected_raw = stripped
+            if stripped == b"":
                 event_types.append(ord("S"))
                 event_lengths.append(0)
-                original.extend(b"\n")
+                event_endings.append(LINE_ENDINGS.index(ending))
+                original.extend(selected_raw)
                 seq_lines += 1
                 continue
 
             event_types.append(ord("S"))
             event_lengths.append(len(stripped))
+            event_endings.append(LINE_ENDINGS.index(ending))
             seq_lines += 1
             for raw_ch in stripped:
-                ch = raw_ch.upper()
+                ch = raw_ch - 32 if 97 <= raw_ch <= 122 else raw_ch
                 pos = total
-                if raw_ch.islower():
+                if 97 <= raw_ch <= 122:
                     lowercase_positions.append(pos)
-                if ch in "ACGT":
-                    acgt.append(ord(ch))
-                elif ch == "N":
+                if ch in b"ACGT":
+                    acgt.append(ch)
+                elif ch == ord("N"):
                     n_positions.append(pos)
                 else:
                     other_positions.append(pos)
-                    other_chars.append(ord(raw_ch))
+                    other_chars.append(raw_ch)
                 total += 1
-            original.extend(stripped.encode("utf-8", errors="replace") + b"\n")
+            original.extend(selected_raw)
             if max_sequence_chars is not None and total >= max_sequence_chars:
                 break
 
@@ -261,6 +274,7 @@ def read_fasta_sample(path: Path, max_sequence_chars: Optional[int]):
         "header_lengths": encode_varints(header_lengths),
         "event_types": bytes(event_types),
         "event_lengths": encode_varints(event_lengths),
+        "event_endings": bytes(event_endings),
         "n_position_deltas": deltas_from_positions(n_positions),
         "other_position_deltas": deltas_from_positions(other_positions),
         "other_chars": bytes(other_chars),
@@ -272,6 +286,7 @@ def read_fasta_sample(path: Path, max_sequence_chars: Optional[int]):
         "side_streams": side_streams,
         "event_types": bytes(event_types),
         "event_lengths_values": event_lengths,
+        "event_endings": bytes(event_endings),
         "header_lengths_values": header_lengths,
         "headers": bytes(headers),
         "n_positions": n_positions,
@@ -281,7 +296,24 @@ def read_fasta_sample(path: Path, max_sequence_chars: Optional[int]):
         "total_sequence_chars": total,
         "records": records,
         "seq_lines": seq_lines,
+        "input_contract": INPUT_CONTRACT,
+        "input_scope": "full" if max_sequence_chars is None else "prefix",
+        "original_bytes": len(original),
+        "original_sha256": hashlib.sha256(original).hexdigest(),
     }
+
+
+def read_legacy_fasta_sample(path: Path, max_sequence_chars: Optional[int]):
+    """Keep historical binary writers on their explicit LF-only input domain."""
+    sample = read_fasta_sample(path, max_sequence_chars)
+    if any(code != 1 for code in sample["event_endings"]):
+        raise ValueError(
+            "legacy encoders require LF-terminated lines; use genosarc compress "
+            "for byte-preserving CRLF or unterminated inputs"
+        )
+    sample["side_streams"].pop("event_endings")
+    sample.pop("event_endings")
+    return sample
 
 
 def collect_probabilities_for_acgt(args: argparse.Namespace, acgt: bytes):
@@ -367,25 +399,75 @@ def collect_probabilities_for_acgt(args: argparse.Namespace, acgt: bytes):
     return probabilities, symbols, chunk_lengths, first_symbols, nll_bits_total, true_prob_sum, tokenizer, elapsed
 
 
+def validate_fasta_side_sample(sample: Dict[str, object]) -> None:
+    """Check layout and position streams before allocating reconstructed bases."""
+    total = int(sample["total_sequence_chars"])
+    if total < 0:
+        raise ValueError("negative sequence length")
+    for key in ("n_positions", "other_positions", "lowercase_positions"):
+        previous = -1
+        for position in sample[key]:
+            if not previous < position < total:
+                raise ValueError(f"{key} must be strictly increasing and within the sequence")
+            previous = position
+    if len(sample["other_positions"]) != len(sample["other_chars"]):
+        raise ValueError("other-symbol positions and bytes have different lengths")
+    # Merge sorted position streams without allocating a per-base Python set.
+    others = iter(sample["other_positions"])
+    other = next(others, None)
+    for position in sample["n_positions"]:
+        while other is not None and other < position:
+            other = next(others, None)
+        if other == position:
+            raise ValueError("N and other-symbol positions overlap")
+    types = sample["event_types"]
+    lengths = sample["event_lengths_values"]
+    headers = sample["header_lengths_values"]
+    if len(types) != len(lengths) or any(length < 0 for length in lengths):
+        raise ValueError("invalid FASTA event lengths")
+    if any(kind not in b"HS" for kind in types):
+        raise ValueError("unknown FASTA event type")
+    if [length for kind, length in zip(types, lengths) if kind == ord("H")] != list(headers):
+        raise ValueError("header events do not match header lengths")
+    if sum(headers) != len(sample["headers"]):
+        raise ValueError("header lengths do not cover header bytes")
+    if sum(length for kind, length in zip(types, lengths) if kind == ord("S")) != total:
+        raise ValueError("sequence events do not cover sequence bases")
+    endings = sample.get("event_endings")
+    if endings is not None:
+        if len(endings) != len(types) or any(code >= len(LINE_ENDINGS) for code in endings):
+            raise ValueError("invalid FASTA line-ending stream")
+        if 0 in endings[:-1]:
+            raise ValueError("only the final FASTA event can omit its line ending")
+
+
 def reconstruct_full_fasta(
     acgt_decoded: bytes,
     sample: Dict[str, object],
 ) -> bytes:
+    validate_fasta_side_sample(sample)
     total = int(sample["total_sequence_chars"])
-    full = bytearray(b"?" * total)
+    expected_acgt = total - len(sample["n_positions"]) - len(sample["other_positions"])
+    if len(acgt_decoded) != expected_acgt or acgt_decoded.translate(None, b"ACGT"):
+        raise ValueError("decoded ACGT stream has invalid length or symbols")
+    full = bytearray(total)
+    filled = bytearray(total)
     for pos in sample["n_positions"]:
         full[pos] = ord("N")
+        filled[pos] = 1
     other_positions = sample["other_positions"]
     other_chars = sample["other_chars"]
     for pos, ch in zip(other_positions, other_chars):
         full[pos] = ch
+        filled[pos] = 1
     acgt_index = 0
     for pos in range(total):
-        if full[pos] == ord("?"):
+        if not filled[pos]:
             full[pos] = acgt_decoded[acgt_index]
             acgt_index += 1
     for pos in sample["lowercase_positions"]:
-        full[pos] = ord(chr(full[pos]).lower())
+        if 65 <= full[pos] <= 90:
+            full[pos] += 32
 
     out = bytearray()
     header_cursor = 0
@@ -395,17 +477,17 @@ def reconstruct_full_fasta(
     event_lengths = sample["event_lengths_values"]
     header_index = 0
     event_types = sample["event_types"]
-    for event_type, length in zip(event_types, event_lengths):
+    endings = sample.get("event_endings", bytes([1]) * len(event_types))
+    for event_type, length, ending in zip(event_types, event_lengths, endings):
         if event_type == ord("H"):
             header_len = header_lengths[header_index]
             out.extend(headers[header_cursor : header_cursor + header_len])
-            out.extend(b"\n")
             header_cursor += header_len
             header_index += 1
         else:
             out.extend(full[seq_cursor : seq_cursor + length])
-            out.extend(b"\n")
             seq_cursor += length
+        out.extend(LINE_ENDINGS[ending])
     return bytes(out)
 
 

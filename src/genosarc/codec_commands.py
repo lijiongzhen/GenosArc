@@ -120,7 +120,7 @@ def _validate_runtime_args(args: argparse.Namespace) -> None:
 
 
 def _writer(args: argparse.Namespace):
-    def write_v1(path: Path, metadata: dict[str, Any], blobs: dict[str, bytes]) -> None:
+    def write_current(path: Path, metadata: dict[str, Any], blobs: dict[str, bytes]) -> None:
         codec = metadata.setdefault("codec", {})
         actual_workers = int(codec["workers"])
         codec.update(
@@ -138,7 +138,7 @@ def _writer(args: argparse.Namespace):
         validate_archive_metadata(metadata)
         write_archive(path, metadata, blobs)
 
-    return write_v1
+    return write_current
 
 
 def validate_model_provenance(args: argparse.Namespace) -> None:
@@ -247,7 +247,7 @@ def validate_v1_archive(path: Path, *, verify_raw_blobs: bool = True) -> dict[st
 
 def compress_main() -> int:
     parser = argparse.ArgumentParser(
-        description="Compress one FASTA file into a GenosArc v1 archive."
+        description="Compress one FASTA file into a byte-preserving GenosArc v2 archive."
     )
     parser.add_argument("--input", "--fasta", dest="input", required=True)
     parser.add_argument("--output", "--archive", dest="output", required=True)
@@ -260,7 +260,7 @@ def compress_main() -> int:
     if not input_path.is_file():
         raise SystemExit(f"input FASTA does not exist: {input_path}")
     if output_path.suffix != ".gfarcb":
-        raise SystemExit("GenosArc v1 archives must use the .gfarcb suffix")
+        raise SystemExit("GenosArc archives must use the .gfarcb suffix")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     namespace = _encode_namespace(args)
     result = run_encode_multigpu(
@@ -278,6 +278,8 @@ def compress_main() -> int:
         "archive_bytes": output_path.stat().st_size,
         "archive_bits_per_total_base": result["archive_bits_per_total_base"],
         "input_sha256": persisted["sample"]["original_sha256"],
+        "input_scope": persisted["sample"]["input_scope"],
+        "input_bytes": persisted["sample"]["original_bytes"],
         "profile": PROFILE,
         "model_revision": persisted["model"]["revision"],
     }
@@ -308,7 +310,7 @@ def decompress_archive(
 
 def decompress_main() -> int:
     parser = argparse.ArgumentParser(
-        description="Restore a complete FASTA file from a GenosArc v1 archive."
+        description="Restore a complete FASTA file from a GenosArc v1 or v2 archive."
     )
     parser.add_argument("--input", "--archive", dest="input", required=True)
     parser.add_argument("--output", "--fasta", dest="output", required=True)

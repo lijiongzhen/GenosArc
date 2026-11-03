@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0-rc5 - Unreleased
+
+- Defined a genomic FASTA input contract and a SHA256-locked binary test corpus.
+- Preserved UTF-8 header bytes, LF/CRLF layout, blank and empty records, and
+  the final newline state without implicit normalization.
+- Added archive v2 with an explicit event_endings stream, original byte count,
+  and full/prefix source scope; retained reading of existing v1 archives.
+- Replaced character sentinels in full-file and region reconstruction and
+  checked side-stream coverage, positions, and exact ACGT consumption.
+- Unified input-symbol validation between the codec, coordinate scanner, and
+  FAI planner; fixed missing-final-newline and overlong-terminal-line handling.
+- Added a portable source-layout companion with ordered records, exact line
+  endings and sparse source slicing. Distributed completion now requires
+  full-source assembly, disk-byte equality and source SHA256 verification.
+- Counted required layout assets and the compressed global coordinate index
+  separately from archive-only storage in cluster bundle metrics.
+- Added CPU tests for side streams, all-side-channel CLI archives, source
+  slicing and assembly from simulated restored chunks. Actual Muxi inference
+  and distributed coding acceptance remain next gates.
+- Kept model assets, Transformers, CDF rules, speed-v1 parameters, and
+  coordinate-index semantics unchanged.
+- Added isolated installed-wheel CPU acceptance with per-phase import origins,
+  wheel/source file checks, exact dependency checks and actual CLI operations.
+
 ## 1.0.0-rc4 - 2026-10-25
 
 - Added the canonical private GitHub repository and initial maintainer metadata.

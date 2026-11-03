@@ -129,11 +129,10 @@ def main() -> int:
             }
         )
         validate_archive_metadata(metadata)
-        # The fixed V2B header drops extension keys. The legacy JSON-header
-        # writer stores the same blobs while preserving scheduling metadata.
+        # The versioned JSON header preserves scheduling and FASTA layout.
         archive_codec.write_archive(path, metadata, blobs)
 
-    codec.write_archive_v2b = write_archive_with_schedule
+    codec.write_archive = write_archive_with_schedule
     status = int(codec.main())
     if status != 0:
         return status
