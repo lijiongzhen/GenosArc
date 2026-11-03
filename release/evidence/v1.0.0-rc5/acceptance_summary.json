@@ -1,0 +1,68 @@
+{
+  "archive_format": "genosarc-gfarcb/v2",
+  "code_commit": "8ccb906878e421de48930d591ff8babe66ff5455",
+  "cpu_acceptance": {
+    "complete": true,
+    "elapsed_seconds": 130.42768666194752,
+    "fasta_fixed_cases": 66,
+    "fasta_fixed_seed_combinations": 1000,
+    "gpu_model_inference_tested": false,
+    "installed_cli_commands": 32,
+    "report": "acceptance/acceptance_status.json",
+    "source_layout_expected_rejections": 18,
+    "source_layout_roundtrips": 148,
+    "unit_tests": 58
+  },
+  "format": "genosarc-rc5-accepted-artifact-summary-v1",
+  "muxi_acceptance": {
+    "all_process_groups_reaped": true,
+    "allocated_gpu_hours_8gpu": 20.564822088489308,
+    "cluster_archive_roundtrips": 4,
+    "direct_archive_roundtrips": 8,
+    "elapsed_seconds": 9254.169939016225,
+    "exit_code": 0,
+    "lifecycle_cases": 6,
+    "lifecycle_real_cli_rejections": 2,
+    "lifecycle_simulated_faults": 4,
+    "runtime": {
+      "gpus": {
+        "count": 8,
+        "names": [
+          "MetaX C550",
+          "MetaX C550",
+          "MetaX C550",
+          "MetaX C550",
+          "MetaX C550",
+          "MetaX C550",
+          "MetaX C550",
+          "MetaX C550"
+        ]
+      },
+      "python": "3.10.10 | packaged by conda-forge | (main, Mar 24 2023, 20:08:06) [GCC 11.3.0]",
+      "torch": {
+        "cuda_compatibility": "11.6",
+        "version": "2.6.0+metax20251108.683"
+      }
+    },
+    "source_input_used_for_reconstruction": false,
+    "whole_source_bytes": 10751759,
+    "whole_source_bytes_equal": true,
+    "whole_source_chunks": 4,
+    "whole_source_records": 6,
+    "whole_source_sha256": "6eb0921261307127e9d56101146a65253393b4d1340123e657e328d111232e1a"
+  },
+  "package_version": "1.0.0rc5",
+  "passed": true,
+  "schema_lock_sha256": "3c58c1477f4445e679479e6fd2c3c662f51e9c8ee9efdf90eef896645d6acbf1",
+  "scope": {
+    "full_hg38_rc5": "pending",
+    "full_t2t_yao_rc5": "pending",
+    "historical_v1_gpu_archive_test": "not required for this private prerelease",
+    "multi_node_60_rank_rc5_acceptance": "not performed by this acceptance",
+    "real_inference_platform": "one Muxi node with eight MetaX C550 GPUs"
+  },
+  "source_archive_sha256": "f607f74f780ec3e4e9793cc51fe2cb8c82e6876b72358474667e752eaf6e4610",
+  "source_layout_format": "genosarc-source-layout-v1",
+  "tag": "v1.0.0-rc5",
+  "wheel_sha256": "d3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4"
+}

@@ -5,19 +5,26 @@ the public Genos-1.2B genomic language model into integer CDFs and range-coded
 payloads. This repository is the publication-oriented extraction of the code
 used for the GigaScience Technical Note experiments.
 
-The repository is currently preparing the `1.0.0-rc5` release candidate. It contains the
+The `1.0.0-rc5` private test prerelease contains the
 frozen whole-file codec, coordinate-contiguous wave scheduler, complete-file
 verification, coordinate indexes, indexed region extraction, and a generic
 60-rank x 8-GPU Muxi launcher.
 
-rc5 introduces byte-preserving FASTA layout in archive v2. Its CPU gate is
-separate from actual Muxi inference acceptance, which remains pending.
+rc5 introduces byte-preserving FASTA layout in archive v2. The same existing
+wheel passed its isolated installed-wheel CPU gate and real single-node,
+eight-GPU Muxi inference acceptance; it was promoted without rebuilding.
 See [the input contract](docs/FASTA_INPUT_CONTRACT.md) and
-[the rc5 gate](docs/RC5_CPU_GATE.md) for tested scope and the remaining gates.
+[the accepted rc5 release](docs/RC5_ACCEPTED_RELEASE.md) for artifact identity,
+evidence and tested scope.
 Distributed jobs also save a [source-layout companion](docs/SOURCE_LAYOUT_SPEC.md)
-and assemble the original full-file bytes after restoring all chunks. The CPU
-simulation tests remove the planning source before assembly; actual distributed
-GPU validation remains a separate gate.
+and assemble the original full-file bytes after restoring all chunks. The
+acceptance reconstructed a six-record original FASTA from four actual decoded
+chunks. Full 60-rank, hg38 and T2T-YAO rc5 experiments remain the next stage.
+
+The release tag points to the accepted code commit; documentation on the
+default branch can include later acceptance reports. The tagged schema lock
+and wheel README retain their build-time CPU-stage wording. The release
+manifest and acceptance summary record the subsequent GPU acceptance.
 
 ## Frozen publication profile
 
@@ -128,9 +135,13 @@ The generic publication launcher is under `cluster/muxi_60x8/`. It invokes
 only an installed `genosarc 1.0.0-rc5` executable and rejects another version;
 it never imports source files from this checkout or an experiment directory.
 
-The frozen-release builder and the single-node 27 Mb Muxi acceptance workflow
-are under `release/`. A release manifest binds the exact Git commit and tag,
-wheel SHA256, schema lock, and frozen model revision and asset-set fingerprint.
+Release tooling and the historical single-node 27 Mb workflow are under
+`release/`. The accepted rc5 artifact uses the separate archive v2 boundary
+and full-source assembly matrix documented in
+[`docs/RC5_ACCEPTED_RELEASE.md`](docs/RC5_ACCEPTED_RELEASE.md). Its release
+manifest binds the original Git commit and tag, unchanged wheel SHA256,
+schema lock, model identity and CPU/Muxi acceptance evidence. Download the
+attached wheel rather than rebuilding the same rc5 version.
 
 ## Formats
 

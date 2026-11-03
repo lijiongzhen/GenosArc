@@ -1,5 +1,28 @@
 # Frozen release procedure
 
+## Accepted rc5: promote, do not rebuild
+
+The exact rc5 candidate wheel has passed isolated CPU and real Muxi
+archive-v2/lifecycle acceptance. It is frozen at code commit
+`8ccb906878e421de48930d591ff8babe66ff5455`, tagged `v1.0.0-rc5`.
+The private prerelease attaches that original wheel and source tar, together
+with `release_manifest.json`, `SHA256SUMS`, a redacted model-provenance report,
+an acceptance summary and a portable evidence bundle. This promotion does not
+invoke the build backend or replace accepted bytes.
+
+See [the accepted release record](../docs/RC5_ACCEPTED_RELEASE.md). The
+build-time schema status and wheel README were not rewritten after GPU
+acceptance. The release manifest separates build provenance from subsequent
+validation. Documentation-only commits on the default branch do not change
+the code commit referenced by the rc5 tag or manifest.
+
+The existing 27 Mb workflow below is historical tooling, not the input or
+matrix used by the accepted rc5 boundary test. Do not overwrite the accepted
+rc5 artifacts by rerunning the builder. A future code change requires a new
+candidate identity and its own validation.
+
+## Build tooling
+
 `build_frozen_release.sh` accepts only a clean, exactly tagged Git commit. It
 exports that commit with `git archive`, runs the tests, builds the wheel from
 the exported tree, fingerprints the frozen model files, and writes a combined

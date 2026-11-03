@@ -1,8 +1,12 @@
-# rc5 CPU gate and next validation steps
+# rc5 CPU gate and acceptance status
 
 The working release is 1.0.0-rc5, with archive v2 and unchanged speed-v1
 inference settings. The rc4 tag and frozen rc4 checkout are not modified.
-This gate does not create a Git tag, GitHub release, or final release wheel.
+The CPU gate itself does not create a Git tag or GitHub release. The exact
+candidate wheel subsequently passed real Muxi inference and lifecycle
+acceptance and was promoted without rebuilding. See
+[the accepted release](RC5_ACCEPTED_RELEASE.md) for the frozen identity and
+evidence. Original reports retain the state recorded when each gate ran.
 
 ## CPU validation
 
@@ -23,17 +27,19 @@ compressed events and simulated decoded fragments. Planning sources and sparse
 seek indexes are removed before restoration. Original disk bytes, sizes and
 SHA256 values are checked independently after assembly.
 
-## Remaining gates
+## Completed gates and next validation
 
-1. Review this diff, commit the rc5 candidate, build/install its wheel, and
-   rerun CPU verification against installed code.
-2. Validate the CPU-tested source-layout/assembly path with actual distributed
-   compression and decompression. The launcher now enforces full-source
-   byte/SHA256 acceptance; the CPU gate uses simulated restored fragments.
-3. Run the frozen positive FASTA corpus through actual Muxi model inference,
-   including block/wave tails and an 8-GPU multi-record acceptance run.
-4. Confirm old-v1 GPU archive recovery and existing lifecycle fault cases.
-5. Freeze the validated artifact identity before full hg38 and T2T-YAO runs.
+The candidate commit, wheel build, isolated installation and CPU verification
+are complete. A separate real Muxi matrix passed eight direct archive v2
+roundtrips, four real chunk roundtrips, original-file assembly and six
+lifecycle cases on one eight-GPU C550 node. The eight on-platform direct fixtures
+are a selected boundary matrix; the entire 66-case CPU corpus was not rerun
+as GPU inference. The zero-ACGT fixtures use the side-information path.
+
+The release freezes that accepted wheel and its original code commit. Full
+60-rank, complete hg38 and complete T2T-YAO rc5 experiments remain the next
+validation stage. Historical-v1 GPU archive recovery is not a requirement
+for this private prerelease and is not claimed by this acceptance.
 
 The historical rc4 acceptance results remain historical rc4 evidence.
 
