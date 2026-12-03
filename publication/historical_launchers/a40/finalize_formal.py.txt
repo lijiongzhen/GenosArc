@@ -1,0 +1,226 @@
+"""Audit completed repetitions and export manuscript tables from measured data."""
+
+import argparse
+import csv
+import hashlib
+import json
+from pathlib import Path
+import statistics
+import subprocess
+
+from genosarc.codec_commands import validate_v1_archive
+from genosarc.verify import verify_structure
+
+import case_runner as codec
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def mean_sd(values):
+    if len(values) != 3:
+        raise ValueError('Exactly three technical repetitions are required')
+    return {'n': 3, 'mean': statistics.mean(values), 'sample_sd': statistics.stdev(values),
+            'minimum': min(values), 'maximum': max(values), 'values': values}
+
+
+def escape_tex(value):
+    mapping = {'\\': r'\textbackslash{}', '_': r'\_', '%': r'\%', '&': r'\&', '#': r'\#',
+               '$': r'\$', '{': r'\{', '}': r'\}', '^': r'\textasciicircum{}', '~': r'\textasciitilde{}'}
+    return ''.join(mapping.get(char, char) for char in str(value))
+
+
+def export_table(folder, name, columns, rows):
+    for suffix, delimiter in (('tsv', '\t'), ('csv', ',')):
+        with (folder / (name + '.' + suffix)).open('w', newline='', encoding='ascii') as handle:
+            writer = csv.writer(handle, delimiter=delimiter, lineterminator='\n')
+            writer.writerow(columns)
+            writer.writerows(rows)
+    markdown = ['| ' + ' | '.join(map(str, columns)) + ' |', '| ' + ' | '.join(['---'] * len(columns)) + ' |']
+    markdown.extend('| ' + ' | '.join(map(str, row)) + ' |' for row in rows)
+    (folder / (name + '.md')).write_text('\n'.join(markdown) + '\n', encoding='ascii')
+    latex = [r'\begin{tabular}{' + 'l' * len(columns) + '}', r'\hline']
+    latex.append(' & '.join(escape_tex(value) for value in columns) + r' \\')
+    latex.append(r'\hline')
+    latex.extend(' & '.join(escape_tex(value) for value in row) + r' \\' for row in rows)
+    latex.extend([r'\hline', r'\end{tabular}', ''])
+    (folder / (name + '.tex')).write_text('\n'.join(latex), encoding='ascii')
+
+
+def finalize(root):
+    status = load(root / 'summary/completion_status.json')
+    codec.require(status['complete'] and status['formal_passes'] == 3 and not status['precheck_included'], 'Formal run incomplete')
+    build = load(root / 'environment/build_identity.json')
+    from run_formal import check_frozen
+    check_frozen(root, build)
+    precheck = Path(build['precheck_root'])
+    subprocess.run(['sha256sum', '-c', '--quiet', 'summary/EXECUTION_SHA256SUMS'], cwd=precheck, check=True)
+    initial, final = (load(root / 'execution' / name) for name in ('model_initial.json', 'model_final.json'))
+    codec.require(initial['match'] and final['match'] and initial['files'] == final['files'], 'Model identity changed')
+    phase_paths = sorted(path for parent in (root / 'execution', root / 'cases') for path in parent.glob('**/phases/*.json'))
+    codec.require(len(phase_paths) == 19, 'Expected four setup/final phases and fifteen case phases')
+    for path in phase_paths:
+        report = load(path)
+        codec.require(report['returncode'] == 0 and report['status'] == 'PASS' and
+                      report['process_group_reaped'] and not report['remaining_pids'], 'Phase failure: ' + str(path))
+    sample = load(root / 'preparation/input_manifest.json')['samples'][0]
+    target_uuid = load(root / 'preparation/protocol.json')['gpu_uuid']
+    input_path = Path(sample['fasta_path'])
+    results, blob_sets = [], []
+    for repetition in (1, 2, 3):
+        case = root / 'cases' / f'high_gc_rep{repetition:02d}'
+        result = load(case / 'result.json')
+        codec.require(result['roundtrip_pass'] and not result['error'], 'Recovery failed')
+        codec.require(result['replicate'] == repetition and result['configured_batch'] == 64 and result['workers'] == 1,
+                      'Repetition configuration changed')
+        subprocess.run(['cmp', '--', input_path, case / 'restored.fa'], check=True)
+        codec.require(codec.sha256(input_path) == codec.sha256(case / 'restored.fa') == sample['fasta_sha256'] == result['restored_sha256'],
+                      'Independent SHA256 mismatch')
+        codec.require(input_path.stat().st_size == (case / 'restored.fa').stat().st_size == result['input_bytes'], 'Size mismatch')
+        archive = case / 'archive.gfarcb'
+        codec.require(codec.sha256(archive) == result['archive_sha256'] and archive.stat().st_size == result['archive_bytes'],
+                      'Archive identity mismatch')
+        metadata = validate_v1_archive(archive)
+        verify_structure(archive)
+        codec.require(metadata['codec']['workers'] == 1 and metadata['codec']['wave_batch_size'] == 64 and
+                      metadata['sample']['input_scope'] == 'full' and result['sequence_bases'] == 1_000_000, 'Input or schedule mismatch')
+        metadata_again, stored = codec.read_archive(archive)
+        blobs = {name: hashlib.sha256(content).hexdigest() for name, content in stored.items()}
+        codec.require(blobs == load(case / 'blob_sha256.json'), 'Stored blob hashes changed')
+        blob_sets.append(blobs)
+        for phase in ('encode', 'decode'):
+            codec.require(result[phase + '_observed_wave_sizes'] == [64, 64, 64, 52], 'Incomplete wave coverage')
+            summary = load(case / (phase + '.gpu_summary.json'))
+            rows = [json.loads(line) for line in (case / (phase + '.gpu.jsonl')).read_text().splitlines()]
+            codec.require(not summary['errors'] and not summary['foreign_apps'] and summary['performance_uncontaminated']
+                          and len(rows) == summary['samples'] > 0 and all(not row['foreign_apps'] for row in rows), 'GPU monitoring invalid')
+            codec.require(summary['owned_gpu_uuids'] == result[phase + '_owned_gpu_uuids'] == [target_uuid]
+                          and all(set(row['owned_gpu_uuids']) <= {target_uuid} for row in rows), 'Owned workload used another GPU')
+            codec.require(sum(bool(row['other_gpu_compute_apps']) for row in rows) ==
+                          summary['other_gpu_activity_samples'] == result[phase + '_other_gpu_activity_samples'],
+                          'Other GPU activity count mismatch')
+            for gpu in (0, 1):
+                peak = max(int(row['gpus'][gpu]['used_mib']) for row in rows)
+                codec.require(peak == summary[f'peak_gpu{gpu}_mib'] == result[f'{phase}_peak_gpu{gpu}_mib'], 'Peak mismatch')
+        results.append(result)
+    legacy = load(root / 'legacy/experiment_identities.json')
+    for row in legacy:
+        codec.require(codec.sha256(row['completion_path']) == row['completion_sha256'] and
+                      codec.sha256(row['representative_archive_path']) == row['representative_archive_sha256'], 'Legacy evidence changed')
+    codec.require(not codec.query_target_apps(), 'Target GPU 0 processes remain')
+    metrics = ('archive_bytes', 'archive_bpb', 'encode_wall_seconds', 'decode_wall_seconds',
+               'encode_peak_gpu0_mib', 'decode_peak_gpu0_mib')
+    stats = {metric: mean_sd([result[metric] for result in results]) for metric in metrics}
+    aggregate = {'statistics': stats, 'n': 3, 'technical_repetitions_of_one_input': True,
+                 'precheck_excluded': True, 'all_stored_blobs_identical': all(blobs == blob_sets[0] for blobs in blob_sets),
+                 'all_archive_sha256_identical': len({result['archive_sha256'] for result in results}) == 1,
+                 'all_recovery_checks_pass': True, 'input_sha256': sample['fasta_sha256']}
+    aggregate['other_gpu_activity_samples'] = {
+        result['case']: {phase: result[phase + '_other_gpu_activity_samples'] for phase in ('encode', 'decode')}
+        for result in results}
+    codec.save(root / 'summary/aggregate.json', aggregate)
+    paper = root / 'paper'
+    paper.mkdir(exist_ok=True)
+    names = {'hg38_run01': 'hg38 whole genome', 'yao_maternal_run01': 'T2T-YAO maternal whole genome',
+             'yao_paternal_run04': 'T2T-YAO paternal whole genome'}
+    identity_rows = [[names[row['run']], row['platform'], row['version'], row['per_gpu_batch'],
+                      row['workers_per_chunk'], row['ranks'], 'Existing main experiment'] for row in legacy]
+    identity_rows.append(['hg38 chr15 1 Mb', 'NVIDIA A40', build['version'], 64, 1, 1, '3 technical repetitions'])
+    export_table(paper, 'Table_S1_platform_configurations',
+                 ['Input', 'GPU', 'Software version', 'Batch per GPU', 'Workers per chunk/run', 'Ranks', 'Scope'], identity_rows)
+    rows = [[result['replicate'], result['archive_bytes'], f'{result["archive_bpb"]:.6f}',
+             f'{result["encode_wall_seconds"]:.2f}', f'{result["decode_wall_seconds"]:.2f}',
+             result['encode_peak_gpu0_mib'], result['decode_peak_gpu0_mib'], 'PASS'] for result in results]
+    aggregate_row = ['Mean +/- SD']
+    for metric in metrics:
+        digits = 6 if metric == 'archive_bpb' else 2
+        values = stats[metric]
+        aggregate_row.append(f'{values["mean"]:.{digits}f} +/- {values["sample_sd"]:.{digits}f}')
+    rows.append(aggregate_row + ['3/3 PASS'])
+    export_table(paper, 'Table_S2_A40_repetitions',
+                 ['Repetition', 'Archive bytes', 'Archive bpb', 'Encode (s)', 'Decode (s)',
+                  'Encode peak (MiB)', 'Decode peak (MiB)', 'Exact recovery'], rows)
+    whole_rows = [[names[row['run']], row['sequence_bases'], f'{row["archive_bpb"]:.6f}', f'{row["bundle_bpb"]:.6f}',
+                   row['version'], row['per_gpu_batch']] for row in legacy]
+    export_table(paper, 'Table_S3_existing_whole_genome_results',
+                 ['Input', 'Sequence bases', 'Archive bpb', 'Bundle bpb', 'Software version', 'Batch per GPU'], whole_rows)
+    encode, decode, bpb = (stats[name] for name in ('encode_wall_seconds', 'decode_wall_seconds', 'archive_bpb'))
+    text = [
+        '# Supplementary Tables: NVIDIA A40 Validation', '',
+        '## Table S1. Software and Execution Configurations', '',
+        (paper / 'Table_S1_platform_configurations.md').read_text(),
+        'The original whole-genome results use the unchanged RC5 wheel (batch320). '
+        'The additional A40 validation uses the separately identified configurable-batch extension (batch64). '
+        'These experiments have different inputs, batch settings and execution scales; no hardware speedup is inferred.', '',
+        '## Table S2. Three Independent Single-A40 Technical Repetitions', '',
+        (paper / 'Table_S2_A40_repetitions.md').read_text(),
+        'Input: hg38 chr15:75000001-76000000 (1-based inclusive), 1,000,000 sequence bases, '
+        'GC 47.1614%, N=0; full FASTA retained. This previously selected input is a usability case, '
+        'not a representative estimate of compression performance across the genome.', '',
+        'Each repetition starts fresh encode and decode processes and reloads Genos-1.2B. '
+        'All repetitions run sequentially on the same physical A40 with one worker and batch64; '
+        'this experiment uses no second GPU. Foreign compute on target GPU 0 invalidates a run. '
+        'External activity on GPU 1 is recorded separately and does not abort it. Host CPU load is '
+        'not isolated, so wall times are descriptive usability measurements. There is no additional warmup. BF16, strict determinism and '
+        'the SDPA request remain fixed; the exact CUDA attention kernel is not instrumented. '
+        'Both directions complete anchored waves 64, 64, 64, 52 plus one serial prologue.', '',
+        'Time is external CLI wall time including process startup and model load. Memory is '
+        'one-second sampled device usage including cache, not an exact allocator peak. Mean +/- SD '
+        'uses the sample standard deviation (ddof=1), n=3 technical repetitions of the same input. '
+        'The earlier precheck and all interrupted attempts are excluded. Archive bpb = all archive bytes * 8 / 1,000,000. '
+        'Runtime metadata can change archive size and SHA256 between runs even when stored coding blobs match.', '',
+        f'All stored blobs identical across repetitions: {aggregate["all_stored_blobs_identical"]}. '
+        f'All whole-archive SHA256 values identical: {aggregate["all_archive_sha256_identical"]}. '
+        'Every restored FASTA passes independent cmp, SHA256 and size equality.', '',
+        'Other-GPU activity sample counts per case/phase: '
+        + json.dumps(aggregate['other_gpu_activity_samples'], sort_keys=True) + '.', '',
+        '## Table S3. Preserved Whole-Genome Main Results', '',
+        (paper / 'Table_S3_existing_whole_genome_results.md').read_text(),
+        'Values are copied from the existing completed jobs, not remeasured. Archive bpb sums chunk '
+        'archives; bundle bpb additionally includes source-layout data and the coordinate index. '
+        'The standalone A40 archive has no separate whole-genome bundle overhead.', '',
+        '## Suggested Results Text', '',
+        f'On the declared 1 Mb hg38 interval, GenosArc {build["version"]} completed three '
+        f'single-NVIDIA-A40 encode/decode repetitions at per-GPU batch64. All three restored FASTA '
+        f'files were byte-identical to the input. Mean archive size was {bpb["mean"]:.6f} +/- '
+        f'{bpb["sample_sd"]:.6f} bits per sequence base. Encoding and decoding took '
+        f'{encode["mean"]:.2f} +/- {encode["sample_sd"]:.2f} s and '
+        f'{decode["mean"]:.2f} +/- {decode["sample_sd"]:.2f} s, respectively '
+        f'(mean +/- sample SD, n=3). This validates operation on this NVIDIA platform under '
+        f'the recorded configuration. The whole-genome main experiments retain the original '
+        f'GenosArc 1.0.0rc5 build and per-GPU batch320.', '',
+        '## Provenance', '',
+        f'- Input/restored SHA256: `{sample["fasta_sha256"]}`.',
+        f'- Extension wheel SHA256: `{build["wheel_sha256"]}`.',
+        f'- Original RC5 wheel SHA256: `{build["original_wheel_sha256"]}`.',
+        f'- Base commit: `{build["base_commit"]}`.',
+        '- Source, launchers, dependency locks, input and protocol are frozen in preparation/SHA256SUMS.',
+        '- Individual results and raw samples are under cases/high_gc_rep01 through rep03.',
+        '- Retain the extension wheel and environment to decode non-320 archives.', '',
+    ]
+    (paper / 'Supplementary_Tables.md').write_text('\n'.join(text), encoding='ascii')
+    codec.save(root / 'summary/final_audit.json', {
+        'pass': True, 'audited_at_utc': codec.utc(), 'phase_reports_passed_and_reaped': 19,
+        'gpu_streams_checked_from_raw_samples': 6, 'precheck_manifest_still_valid': True,
+        'legacy_completion_and_representative_archives_unchanged': True,
+        'legacy_all_chunk_archives_rehashed': False, 'model_initial_final_match': True,
+        'frozen_inputs_software_launchers_environment_match': True, 'independent_cmp_sha_size_passes': 3,
+        'target_gpu_compute_apps_at_end': [],
+        'other_gpu_compute_apps_at_end': [app for app in codec.query_apps() if app['gpu_uuid'] != target_uuid],
+        'all_owned_compute_used_only_target_gpu': True,
+        'other_gpu_activity_samples': aggregate['other_gpu_activity_samples'],
+        'all_stored_blobs_identical': aggregate['all_stored_blobs_identical']})
+    files = sorted(p for parent in ('software', 'launcher', 'environment', 'preparation', 'legacy', 'execution', 'cases', 'summary', 'paper')
+                   for p in (root / parent).rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.name != 'EXECUTION_SHA256SUMS')
+    manifest = root / 'summary/EXECUTION_SHA256SUMS'
+    manifest.write_text(''.join(f'{codec.sha256(p)}  {p.relative_to(root)}\n' for p in files), encoding='ascii')
+    subprocess.run(['sha256sum', '-c', '--quiet', str(manifest.relative_to(root))], cwd=root, check=True)
+    print(json.dumps({'formal_audit_pass': True, 'manifest_files': len(files), 'paper': str(paper / 'Supplementary_Tables.md'),
+                      'aggregate': aggregate}, indent=2), flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', required=True, type=Path)
+    finalize(parser.parse_args().root.resolve())

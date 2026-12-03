@@ -1,0 +1,213 @@
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+from full_run import (RankMonitor, active_workers, detect_rank, excluded_host_policy,
+                      host_admission, request_abort)
+from supervisor import PhaseFailure, Supervisor, atomic_json
+
+
+class SchedulerTests(unittest.TestCase):
+    def test_rank_environment_and_pod_names(self):
+        self.assertEqual(detect_rank({'RANK': '23', 'POD_NAME': 'ji-test-worker-22'}), 23)
+        self.assertEqual(detect_rank({'POD_NAME': 'ji-test-master-0'}), 0)
+        self.assertEqual(detect_rank({'HOSTNAME': 'ji-test-worker-58'}), 59)
+        self.assertEqual(detect_rank({'NODE_RANK': '5'}), 5)
+        for env in ({'HOSTNAME': '<HOST>'}, {'RANK': '60'},
+                    {'RANK': '0', 'WORLD_SIZE': '61'}):
+            with self.assertRaises(ValueError):
+                detect_rank(env)
+
+    def test_small_and_zero_acgt_heartbeat_workers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'input.fa'
+            for bases, expected in ((0, ()), (1, (0,)), (4097, (0,)),
+                                    (8193, (0, 1)), (16569, (0, 1, 2, 3)),
+                                    (4096*10, tuple(range(8)))):
+                path.write_bytes(b'>containsACGT\n' + b'a'*bases + b'N\n')
+                self.assertEqual(active_workers(path), expected)
+
+    def test_abort_preserves_first_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            request_abort(root, 5, 'roundtrip_mismatch')
+            request_abort(root, 20, 'peer_failed')
+            self.assertIn('roundtrip_mismatch', (root/'abort_requested.txt').read_text())
+
+    def test_host_exclusion_policy_normalization(self):
+        self.assertEqual(excluded_host_policy('NODE.example., node.example other\n'),
+                         ('node.example', 'other'))
+
+    def test_all_nodes_admitted_before_runtime_setup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            local = root/'ranks/rank000'
+            policy = ('excluded.example',)
+            atomic_json(root/'ranks/rank001/node_admission.json', {
+                'format': 'genosarc-node-admission-v1', 'rank': 1, 'host': 'healthy-1.example',
+                'admitted': True, 'excluded_hosts': list(policy)})
+            supervisor = Supervisor(local, total_seconds=10)
+            monitor = RankMonitor(root, local, 0, 'master-test')
+            with patch('full_run.socket.gethostname', return_value='healthy-0.example'):
+                host_admission(root, local, 0, 'master-test', supervisor, monitor,
+                               excluded_hosts=policy, ranks=2)
+            summary = json.loads((root/'node_admission_summary.json').read_text())
+            self.assertTrue(summary['complete'])
+            self.assertEqual(len(summary['ranks']), 2)
+            self.assertEqual(supervisor.reports, [])
+
+    def test_excluded_node_cancels_peer_before_runtime_setup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            policy = ('<HOST>',)
+            rejected = root/'ranks/rank001'
+            local = root/'ranks/rank000'
+            with patch('full_run.socket.gethostname', return_value=policy[0]):
+                with self.assertRaisesRegex(RuntimeError, 'excluded_host:'):
+                    host_admission(root, rejected, 1, 'worker-test',
+                                   Supervisor(rejected, total_seconds=10),
+                                   RankMonitor(root, rejected, 1, 'worker-test'),
+                                   excluded_hosts=policy, ranks=2)
+            self.assertIn(policy[0], (root/'abort_requested.txt').read_text())
+            self.assertFalse(json.loads((rejected/'node_admission.json').read_text())['admitted'])
+            supervisor = Supervisor(local, total_seconds=10)
+            with patch('full_run.socket.gethostname', return_value='healthy.example'):
+                with self.assertRaisesRegex(RuntimeError, 'rejected_or_policy_mismatch'):
+                    host_admission(root, local, 0, 'master-test', supervisor,
+                                   RankMonitor(root, local, 0, 'master-test'),
+                                   excluded_hosts=policy, ranks=2)
+            self.assertFalse((root/'node_admission_summary.json').exists())
+            self.assertEqual(supervisor.reports, [])
+
+    def test_host_policy_mismatch_fails_allocation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            local = root/'ranks/rank000'
+            atomic_json(root/'ranks/rank001/node_admission.json', {
+                'format': 'genosarc-node-admission-v1', 'rank': 1, 'host': 'healthy-1.example',
+                'admitted': True, 'excluded_hosts': []})
+            with patch('full_run.socket.gethostname', return_value='healthy-0.example'):
+                with self.assertRaisesRegex(RuntimeError, 'policy_mismatch'):
+                    host_admission(root, local, 0, 'master-test', Supervisor(local, total_seconds=10),
+                                   RankMonitor(root, local, 0, 'master-test'),
+                                   excluded_hosts=('excluded.example',), ranks=2)
+            self.assertTrue((root/'abort_requested.txt').exists())
+
+    def test_missing_host_report_times_out_before_runtime_setup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            local = root/'ranks/rank000'
+            supervisor = Supervisor(local, total_seconds=10)
+            with self.assertRaisesRegex(TimeoutError, 'all_node_host_checks'):
+                host_admission(root, local, 0, 'master-test', supervisor,
+                               RankMonitor(root, local, 0, 'master-test'),
+                               excluded_hosts=(), ranks=2, timeout=0)
+            self.assertEqual(supervisor.reports, [])
+
+    def test_phase_timeout_reaps_term_ignoring_descendant(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            supervisor = Supervisor(root, total_seconds=10, grace_seconds=0.1, poll_seconds=0.02)
+            command = [sys.executable, '-c',
+                       'import os,signal,time; os.fork(); signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(30)']
+            with self.assertRaises(PhaseFailure):
+                supervisor.run('timeout', command, timeout=0.3)
+            report = json.loads((root/'phases/timeout.json').read_text())
+            self.assertEqual(report['reason'], 'phase_timeout')
+            self.assertTrue(report['process_group_reaped'])
+            self.assertTrue(report['kill_escalation_used'])
+
+    def test_peer_abort_cancels_running_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            abort = root/'abort_requested.txt'
+            supervisor = Supervisor(root, total_seconds=10, grace_seconds=0.1,
+                                    poll_seconds=0.02, cancel_file=abort)
+            timer = threading.Timer(0.2, lambda: request_abort(root, 8, 'peer_roundtrip_mismatch'))
+            timer.start()
+            with self.assertRaises(PhaseFailure):
+                supervisor.run('global_cancel', [sys.executable, '-c', 'import time;time.sleep(30)'])
+            timer.join()
+            report = json.loads((root/'phases/global_cancel.json').read_text())
+            self.assertEqual(report['reason'], 'global_abort')
+            self.assertTrue(report['process_group_reaped'])
+
+    def test_first_wave_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            beats = root/'beats'
+            atomic_json(beats/'worker_000.json', {'event': 'model_load_start'})
+            supervisor = Supervisor(root, total_seconds=10, grace_seconds=0.1, poll_seconds=0.02)
+            with self.assertRaises(PhaseFailure):
+                supervisor.run('no_first_wave', [sys.executable, '-c', 'import time;time.sleep(30)'],
+                               heartbeat_dir=beats, workers=(0,), startup_timeout=0.2)
+            self.assertTrue(supervisor.reports[0]['reason'].startswith('first_wave_timeout'))
+
+    def test_stalled_wave_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            beats = root/'beats'
+            atomic_json(beats/'worker_000.json', {'event': 'wave_complete'})
+            supervisor = Supervisor(root, total_seconds=10, grace_seconds=0.1, poll_seconds=0.02)
+            with self.assertRaises(PhaseFailure):
+                supervisor.run('stalled_wave', [sys.executable, '-c', 'import time;time.sleep(30)'],
+                               heartbeat_dir=beats, workers=(0,), idle_timeout=0.2)
+            self.assertTrue(supervisor.reports[0]['reason'].startswith('worker_progress_timeout'))
+
+    def test_normal_exit_and_explicit_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            supervisor = Supervisor(directory, total_seconds=10, grace_seconds=0.1, poll_seconds=0.02)
+            report = supervisor.run('normal', [sys.executable, '-c', 'print("done")'])
+            self.assertEqual(report['status'], 'PASS')
+            self.assertTrue(report['process_group_reaped'])
+            with self.assertRaises(PhaseFailure):
+                supervisor.run('bad_model', [sys.executable, '-c', 'raise SystemExit(2)'])
+            self.assertEqual(supervisor.reports[-1]['reason'], 'unexpected_exit:2')
+
+    def test_missing_rank_detected_with_local_monotonic_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            local = root/'ranks/rank000'
+            local.mkdir(parents=True)
+            monitor = RankMonitor(root, local, 0, 'worker-test', interval=0.02, missing=0.1)
+            monitor.thread.start()
+            try:
+                until = time.monotonic()+2
+                while not (root/'abort_requested.txt').exists() and time.monotonic()<until:
+                    time.sleep(0.02)
+                self.assertIn('never_started', (root/'abort_requested.txt').read_text())
+            finally:
+                monitor.stop.set()
+                monitor.thread.join()
+
+    def test_stale_rank_uses_content_even_with_future_mtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            local = root/'ranks/rank000'
+            local.mkdir(parents=True)
+            for rank in range(2, 60):
+                atomic_json(root/f'ranks/rank{rank:03d}/finished.json', {'success': True})
+            pulse = root/'ranks/rank001/pulse.json'
+            atomic_json(pulse, {'sequence': 1})
+            os.utime(pulse, (time.time()+36000, time.time()+36000))
+            monitor = RankMonitor(root, local, 0, 'worker-test', interval=0.02, missing=10, stale=0.1)
+            monitor.thread.start()
+            try:
+                until = time.monotonic()+2
+                while not (root/'abort_requested.txt').exists() and time.monotonic()<until:
+                    time.sleep(0.02)
+                self.assertIn('heartbeat_lost', (root/'abort_requested.txt').read_text())
+            finally:
+                monitor.stop.set()
+                monitor.thread.join()
+
+
+if __name__ == '__main__':
+    unittest.main()

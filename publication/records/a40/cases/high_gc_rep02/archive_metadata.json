@@ -1,0 +1,173 @@
+{
+  "blobs": [
+    {
+      "method": "raw",
+      "name": "block_ranges",
+      "raw_bytes": 59360,
+      "raw_sha256": "8f543e9d05b4f04deef57e3750c96abb2e8f788e1d257a0ec4b5752adad9c767",
+      "stored_bytes": 59360,
+      "stored_sha256": "8f543e9d05b4f04deef57e3750c96abb2e8f788e1d257a0ec4b5752adad9c767"
+    },
+    {
+      "method": "brotli_11",
+      "name": "packed_anchors",
+      "raw_bytes": 3904,
+      "raw_sha256": "3359d6dd2a05a45a4d5ec77ffc25dc555088140d8d5c581b67be888257262450",
+      "stored_bytes": 3877,
+      "stored_sha256": "72f4812175b439aba95529c955238209983f7a0d207a0e64a2706327cc967767"
+    },
+    {
+      "method": "brotli_11",
+      "name": "block_index_compact",
+      "raw_bytes": 2940,
+      "raw_sha256": "5937fec5f512601cb7ff2f876b946cde5aff05e6de30248232d3a83db1d3dd50",
+      "stored_bytes": 467,
+      "stored_sha256": "c6e1972413f405cbb8877edcf83421b476e87522570acc943f6b4c75ce2a80b7"
+    },
+    {
+      "method": "raw",
+      "name": "headers",
+      "raw_bytes": 24,
+      "raw_sha256": "b4db38fcd3297f4b776c8fbe5679bd7982b879f24e9984b0c089fe68e40777e7",
+      "stored_bytes": 24,
+      "stored_sha256": "b4db38fcd3297f4b776c8fbe5679bd7982b879f24e9984b0c089fe68e40777e7"
+    },
+    {
+      "method": "raw",
+      "name": "header_lengths",
+      "raw_bytes": 1,
+      "raw_sha256": "452ba1ddef80246c48be7690193c76c1d61185906be9401014fe14f1be64b74f",
+      "stored_bytes": 1,
+      "stored_sha256": "452ba1ddef80246c48be7690193c76c1d61185906be9401014fe14f1be64b74f"
+    },
+    {
+      "method": "brotli_11",
+      "name": "event_types",
+      "raw_bytes": 16668,
+      "raw_sha256": "c901039a2a519be331e1e556c15a704a610ec7d902cc49d2d57f135302cda630",
+      "stored_bytes": 14,
+      "stored_sha256": "e5232fc11d643b8a5263e3fc13532e34fb4a80b48c2ab68946224e8ba5fb4c27"
+    },
+    {
+      "method": "brotli_11",
+      "name": "event_lengths",
+      "raw_bytes": 16668,
+      "raw_sha256": "4fd24d091b083cde6ad27d65b47ebeb7e3679ef003df2837a93ed524b606f0b0",
+      "stored_bytes": 17,
+      "stored_sha256": "1e94ece502149b5961c244fae9edde22fbd04091aa45b4b36a90502e88fac14b"
+    },
+    {
+      "method": "brotli_11",
+      "name": "event_endings",
+      "raw_bytes": 16668,
+      "raw_sha256": "00368a314d35db60fc76fba43fbc0075d65f1da5599d04e1631bd3e610576760",
+      "stored_bytes": 13,
+      "stored_sha256": "5c1950001db773a9b517881e4ded2891a4c4135d4c0b1e6e025667c5aa98f248"
+    },
+    {
+      "method": "raw",
+      "name": "n_position_deltas",
+      "raw_bytes": 0,
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "method": "raw",
+      "name": "other_position_deltas",
+      "raw_bytes": 0,
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "method": "raw",
+      "name": "other_chars",
+      "raw_bytes": 0,
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "method": "raw",
+      "name": "lowercase_position_deltas",
+      "raw_bytes": 0,
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "block_count": 245,
+  "blocks": [],
+  "codec": {
+    "alphabet": "ACGT",
+    "anchor_len": 64,
+    "block_size": 4096,
+    "cdf_bits": 12,
+    "cdf_tie_eps": 0.0,
+    "deterministic": true,
+    "encode_mode": "batched-step-multigpu",
+    "gpu_ids": [
+      "0"
+    ],
+    "per_gpu_batch": 64,
+    "profile": "speed-v1",
+    "scheduling": "contiguous-wave-v1",
+    "serial_prologue_blocks": 1,
+    "side_compression": "brotli_11",
+    "strict_deterministic": true,
+    "tail_assignment": "balanced-contiguous-slices",
+    "temperature": 1.0,
+    "wave_assignment": "coordinate-contiguous-slices-per-superwave",
+    "wave_batch_size": 64,
+    "workers": 1
+  },
+  "encode_stats": {
+    "acgt_bases": 1000000,
+    "acgt_bases_per_sec": 372.474331475834,
+    "blocks": 245,
+    "elapsed_sec": 2684.748761177063,
+    "float_nll_bits_per_predicted_base": 0.4749264625179281,
+    "mean_true_probability": 0.8329699768946223,
+    "predicted_bases": 999999,
+    "predicted_bases_per_sec": 372.4739590015025,
+    "quantized_nll_bits_per_predicted_base": 0.47382686510278393
+  },
+  "format": "genosarc-gfarcb",
+  "model": {
+    "asset_set_sha256": "364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0",
+    "repository": "BGI-HangzhouAI/Genos-1.2B",
+    "revision": "7774c6bff2af54869436ffa02ef51e944ebbb8a8"
+  },
+  "physical_format": "GFARC_BLOCK_V2-json-header",
+  "sample": {
+    "acgt_bases": 1000000,
+    "acgt_sha256": "96b6098b5a726668af33f9951c8c61cc831127d4b209ed64b0ac83d1ad71be80",
+    "input_contract": "genosarc-fasta-input-v1",
+    "input_scope": "full",
+    "lowercase_bases": 0,
+    "max_sequence_chars": null,
+    "n_bases": 0,
+    "original_bytes": 1016692,
+    "original_sha256": "68c161530509105fccb63a745bbc46284db056a39847de98e87bdd1f96d48db5",
+    "other_bases": 0,
+    "records": 1,
+    "seq_lines": 16667,
+    "total_sequence_chars": 1000000
+  },
+  "version": 2,
+  "worker_stats": [
+    {
+      "acgt_bases": 1000000,
+      "acgt_bases_per_sec": 372.6137482478191,
+      "blocks": 245,
+      "elapsed_sec": 2683.7442383766174,
+      "float_nll": 474925.9875914656,
+      "gpu_id": "0",
+      "predicted_bases": 999999,
+      "quantized_nll": 473826.3912759188,
+      "true_prob_sum": 832969.1439246454,
+      "worker_id": 0
+    }
+  ]
+}

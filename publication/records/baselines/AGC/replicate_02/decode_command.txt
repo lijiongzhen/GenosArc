@@ -1,0 +1,1 @@
+<EXPERIMENT_ROOT>/output/20261013_full_hg38_unified_compressor_benchmark/mbgc2_agc_extension/software/prefix/bin/agc getcol -t 8 -l 60 -o decoded archive.agc 

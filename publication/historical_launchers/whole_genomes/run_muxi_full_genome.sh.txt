@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+DATASET=${1:?Specify hg38, yao_paternal or yao_maternal}
+case "${DATASET}" in hg38|yao_paternal|yao_maternal) ;; *) exit 2 ;; esac
+BASE=<EXPERIMENT_ROOT>
+PREPARATION=${PREPARATION:-${BASE}/output/20261104_genosarc_rc5_full_genomes/preparation}
+OUT_ROOT=${OUT_ROOT:-${BASE}/output/20261104_genosarc_rc5_full_genomes/${DATASET}_run01}
+BASE_PYTHON=${BASE_PYTHON:-python}
+echo "[SHELL START] dataset=${DATASET} pod=${POD_NAME:-${HOSTNAME:-unknown}} host=$(hostname) pid=$$"
+[[ -f "${PREPARATION}/preparation_ready.json" ]] || {
+  echo '[FAIL] CPU input preparation is incomplete'; exit 2;
+}
+# Configure the vendor libraries before any child can import PyTorch.
+source "${PREPARATION}/source/cluster/muxi_60x8/muxi_runtime_env.sh"
+unset PYTHONPATH PYTHONHOME GENOSARC_HEARTBEAT_DIR
+export PYTHONUNBUFFERED=1 PYTHONNOUSERSITE=1 PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+timeout --signal=TERM --kill-after=5 20 "${BASE_PYTHON}" -c \
+  'import sys; assert sys.version_info[:2] == (3,10), sys.version; print("[BASE PYTHON]",sys.executable,flush=True)'
+# Keep the task foregrounded so Muxi sees completion/failure and releases the allocation.
+exec "${BASE_PYTHON}" -u "${HERE}/full_run.py" "${DATASET}" \
+  --preparation "${PREPARATION}" --out-root "${OUT_ROOT}"

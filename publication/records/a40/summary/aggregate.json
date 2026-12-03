@@ -1,0 +1,97 @@
+{
+  "all_archive_sha256_identical": false,
+  "all_recovery_checks_pass": true,
+  "all_stored_blobs_identical": true,
+  "input_sha256": "68c161530509105fccb63a745bbc46284db056a39847de98e87bdd1f96d48db5",
+  "n": 3,
+  "other_gpu_activity_samples": {
+    "high_gc_rep01": {
+      "decode": 0,
+      "encode": 0
+    },
+    "high_gc_rep02": {
+      "decode": 23,
+      "encode": 5
+    },
+    "high_gc_rep03": {
+      "decode": 0,
+      "encode": 0
+    }
+  },
+  "precheck_excluded": true,
+  "statistics": {
+    "archive_bpb": {
+      "maximum": 0.548384,
+      "mean": 0.5483733333333333,
+      "minimum": 0.548352,
+      "n": 3,
+      "sample_sd": 1.84752086140865e-05,
+      "values": [
+        0.548384,
+        0.548352,
+        0.548384
+      ]
+    },
+    "archive_bytes": {
+      "maximum": 68548,
+      "mean": 68546.66666666667,
+      "minimum": 68544,
+      "n": 3,
+      "sample_sd": 2.309401076758503,
+      "values": [
+        68548,
+        68544,
+        68548
+      ]
+    },
+    "decode_peak_gpu0_mib": {
+      "maximum": 45389,
+      "mean": 45389,
+      "minimum": 45389,
+      "n": 3,
+      "sample_sd": 0.0,
+      "values": [
+        45389,
+        45389,
+        45389
+      ]
+    },
+    "decode_wall_seconds": {
+      "maximum": 2900.93,
+      "mean": 2852.583333333333,
+      "minimum": 2804.43,
+      "n": 3,
+      "sample_sd": 48.25029049998905,
+      "values": [
+        2804.43,
+        2900.93,
+        2852.39
+      ]
+    },
+    "encode_peak_gpu0_mib": {
+      "maximum": 45389,
+      "mean": 45389,
+      "minimum": 45389,
+      "n": 3,
+      "sample_sd": 0.0,
+      "values": [
+        45389,
+        45389,
+        45389
+      ]
+    },
+    "encode_wall_seconds": {
+      "maximum": 2920.39,
+      "mean": 2702.403333333333,
+      "minimum": 2500.92,
+      "n": 3,
+      "sample_sd": 210.2214076475878,
+      "values": [
+        2500.92,
+        2685.9,
+        2920.39
+      ]
+    }
+  },
+  "technical_repetitions_of_one_input": true
+}

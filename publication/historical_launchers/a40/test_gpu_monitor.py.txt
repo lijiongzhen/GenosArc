@@ -1,0 +1,72 @@
+import json
+import os
+from pathlib import Path
+import signal
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import case_runner as runner
+
+
+class GpuOwnershipTest(unittest.TestCase):
+    def monitor(self, apps):
+        devices = [{'index': '0', 'uuid': 'target', 'used_mib': '5'},
+                   {'index': '1', 'uuid': 'other', 'used_mib': '10'}]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'monitor.jsonl'
+            with patch.object(runner, 'query_gpu', return_value=devices), \
+                    patch.object(runner, 'query_apps', return_value=apps), \
+                    patch.object(runner, 'is_descendant', side_effect=lambda pid, ancestor: pid == 111), \
+                    patch.object(runner.os, 'kill') as interrupt:
+                monitor = runner.GpuMonitor(path)
+                try:
+                    with monitor:
+                        pass
+                except RuntimeError as error:
+                    self.assertTrue(any(app['pid'] == 111 and app['gpu_uuid'] != 'target' for app in apps))
+                    self.assertIn('Owned workload appeared outside target GPU 0', str(error))
+                finally:
+                    monitor.stop.set()
+                    monitor.thread.join(timeout=5)
+                    self.assertFalse(monitor.thread.is_alive())
+                rows = [json.loads(line) for line in path.read_text().splitlines()]
+                calls = interrupt.call_args_list
+        return monitor.report(), rows, calls
+
+    def test_owned_target_gpu_and_external_other_gpu_are_separated(self):
+        own = {'pid': 111, 'gpu_uuid': 'target', 'used_mib': '5'}
+        other = {'pid': 222, 'gpu_uuid': 'other', 'used_mib': '10'}
+        summary, rows, calls = self.monitor([own, other])
+        self.assertFalse(calls)
+        self.assertTrue(summary['performance_uncontaminated'])
+        self.assertEqual(summary['owned_gpu_uuids'], ['target'])
+        self.assertEqual(summary['foreign_apps'], [])
+        self.assertEqual(summary['other_gpu_activity_samples'], len(rows))
+        self.assertEqual(rows[0]['other_gpu_compute_apps'], [other])
+
+    def test_foreign_target_gpu_interrupts_after_recording(self):
+        foreign = {'pid': 222, 'gpu_uuid': 'target', 'used_mib': '5'}
+        summary, rows, calls = self.monitor([foreign])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].args, (os.getpid(), signal.SIGTERM))
+        self.assertEqual(rows[0]['foreign_apps'], [foreign])
+        self.assertFalse(summary['performance_uncontaminated'])
+
+    def test_owned_workload_on_second_gpu_interrupts(self):
+        summary, rows, calls = self.monitor([{'pid': 111, 'gpu_uuid': 'other', 'used_mib': '10'}])
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(summary['errors'])
+        self.assertEqual(summary['owned_gpu_uuids'], ['other'])
+        self.assertEqual(rows[0]['owned_gpu_uuids'], ['other'])
+
+    def test_target_availability_ignores_only_the_other_gpu(self):
+        apps = [{'pid': 222, 'gpu_uuid': 'other', 'used_mib': '10'},
+                {'pid': 333, 'gpu_uuid': 'target', 'used_mib': '5'}]
+        with patch.object(runner, 'query_gpu', return_value=[{'uuid': 'target'}]), \
+                patch.object(runner, 'query_apps', return_value=apps):
+            self.assertEqual(runner.query_target_apps(), [apps[1]])
+
+
+if __name__ == '__main__':
+    unittest.main()

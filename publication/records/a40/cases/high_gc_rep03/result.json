@@ -1,0 +1,303 @@
+{
+  "acgt_bases": 1000000,
+  "active_worker_ids": [
+    0
+  ],
+  "actual_cuda_attention_kernel_instrumented": false,
+  "all_phase_process_groups_reaped": true,
+  "anchored_wave_sizes": [
+    64,
+    64,
+    64,
+    52
+  ],
+  "archive_bpb": 0.548384,
+  "archive_bytes": 68548,
+  "archive_sha256": "322e3253456541987381ae888e9efeebf83fbac348ff132485122fe3779d4273",
+  "attention_request_accepted_in_worker": true,
+  "attention_requested": "sdpa",
+  "block_count": 245,
+  "case": "high_gc_rep03",
+  "chromosome": "chr15",
+  "cmp_exit_code": 0,
+  "configured_batch": 64,
+  "decode_exit_code": 0,
+  "decode_observed_wave_sizes": [
+    64,
+    64,
+    64,
+    52
+  ],
+  "decode_other_gpu_activity_samples": 0,
+  "decode_owned_gpu_uuids": [
+    "<GPU_UUID>"
+  ],
+  "decode_peak_gpu0_mib": 45389,
+  "decode_peak_gpu1_mib": 0,
+  "decode_performance_uncontaminated": true,
+  "decode_wall_seconds": 2852.39,
+  "decode_worker_stats": [
+    {
+      "acgt_bases": 1000000,
+      "acgt_bases_per_sec": 350.83329819504024,
+      "blocks": 245,
+      "elapsed_sec": 2850.356580018997,
+      "gpu_id": "0",
+      "predicted_bases": 999999,
+      "quantized_nll": 473826.3912759188,
+      "worker_id": 0
+    }
+  ],
+  "effective_max_anchored_batch": 64,
+  "encode_exit_code": 0,
+  "encode_observed_wave_sizes": [
+    64,
+    64,
+    64,
+    52
+  ],
+  "encode_other_gpu_activity_samples": 0,
+  "encode_owned_gpu_uuids": [
+    "<GPU_UUID>"
+  ],
+  "encode_peak_gpu0_mib": 45389,
+  "encode_peak_gpu1_mib": 0,
+  "encode_performance_uncontaminated": true,
+  "encode_wall_seconds": 2920.39,
+  "encode_worker_stats": [
+    {
+      "acgt_bases": 1000000,
+      "acgt_bases_per_sec": 342.68820889543974,
+      "blocks": 245,
+      "elapsed_sec": 2918.1044869422913,
+      "float_nll": 474925.9875914656,
+      "gpu_id": "0",
+      "predicted_bases": 999999,
+      "quantized_nll": 473826.3912759188,
+      "true_prob_sum": 832969.1439246454,
+      "worker_id": 0
+    }
+  ],
+  "end1": 76000000,
+  "error": null,
+  "finished_at_utc": "2026-11-08T16:06:56.159459+00:00",
+  "gc_fraction": 0.471614,
+  "input_bytes": 1016692,
+  "input_sha256": "68c161530509105fccb63a745bbc46284db056a39847de98e87bdd1f96d48db5",
+  "n_fraction": 0.0,
+  "phases": [
+    {
+      "command": [
+        "/usr/bin/time",
+        "-f",
+        "wall_seconds=%e\nexit_code=%x",
+        "-o",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/encode.time.txt",
+        "<EXPERIMENT_ROOT>/script/20261107_genosarc_rc5_configurable_batch/venv/bin/genosarc",
+        "compress",
+        "--input",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/preparation/inputs/high_gc.fa",
+        "--output",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/archive.gfarcb",
+        "--per-gpu-batch",
+        "64",
+        "--model-provenance",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/environment/model_provenance.json",
+        "--model",
+        "<LOCAL_PATH>",
+        "--gpu-ids",
+        "0",
+        "--workers",
+        "1",
+        "--dtype",
+        "bf16",
+        "--deterministic",
+        "--strict-deterministic"
+      ],
+      "elapsed_seconds": 2920.5600300813094,
+      "expected_worker_ids": [
+        0
+      ],
+      "host": "<REDACTED_IDENTIFIER>",
+      "kill_escalation_used": false,
+      "last_heartbeats": {
+        "0": {
+          "details": {
+            "completed_blocks": 245,
+            "elapsed_sec": 2918.1044869422913,
+            "total_blocks": 245
+          },
+          "event": "worker_complete",
+          "format": "genosarc-heartbeat-v1",
+          "gpu_id": "0",
+          "host": "<REDACTED_IDENTIFIER>",
+          "phase": "encode",
+          "pid": 360768,
+          "sequence": 3000000,
+          "updated_epoch_ns": 1794151160219908748,
+          "updated_monotonic_ns": 2642333164805059,
+          "worker_id": 0
+        }
+      },
+      "leftover_pids_at_cleanup": [],
+      "log": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/logs/encode.log",
+      "pgid": 360740,
+      "phase": "encode",
+      "pid": 360740,
+      "pod": "<REDACTED_IDENTIFIER>",
+      "process_group_reaped": true,
+      "reason": "completed",
+      "remaining_pids": [],
+      "returncode": 0,
+      "status": "PASS",
+      "timeout_seconds": 7200
+    },
+    {
+      "command": [
+        "<EXPERIMENT_ROOT>/script/20261107_genosarc_rc5_configurable_batch/venv/bin/genosarc",
+        "inspect-archive",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/archive.gfarcb"
+      ],
+      "elapsed_seconds": 1.0274969576857984,
+      "expected_worker_ids": [],
+      "host": "<REDACTED_IDENTIFIER>",
+      "kill_escalation_used": false,
+      "last_heartbeats": {},
+      "leftover_pids_at_cleanup": [],
+      "log": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/logs/inspect.log",
+      "pgid": 376297,
+      "phase": "inspect",
+      "pid": 376297,
+      "pod": "<REDACTED_IDENTIFIER>",
+      "process_group_reaped": true,
+      "reason": "completed",
+      "remaining_pids": [],
+      "returncode": 0,
+      "status": "PASS",
+      "timeout_seconds": 120
+    },
+    {
+      "command": [
+        "<EXPERIMENT_ROOT>/script/20261107_genosarc_rc5_configurable_batch/venv/bin/genosarc",
+        "verify",
+        "--archive",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/archive.gfarcb",
+        "--structural-only"
+      ],
+      "elapsed_seconds": 0.6268433900550008,
+      "expected_worker_ids": [],
+      "host": "<REDACTED_IDENTIFIER>",
+      "kill_escalation_used": false,
+      "last_heartbeats": {},
+      "leftover_pids_at_cleanup": [],
+      "log": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/logs/structure.log",
+      "pgid": 376317,
+      "phase": "structure",
+      "pid": 376317,
+      "pod": "<REDACTED_IDENTIFIER>",
+      "process_group_reaped": true,
+      "reason": "completed",
+      "remaining_pids": [],
+      "returncode": 0,
+      "status": "PASS",
+      "timeout_seconds": 180
+    },
+    {
+      "command": [
+        "/usr/bin/time",
+        "-f",
+        "wall_seconds=%e\nexit_code=%x",
+        "-o",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/decode.time.txt",
+        "<EXPERIMENT_ROOT>/script/20261107_genosarc_rc5_configurable_batch/venv/bin/genosarc",
+        "decompress",
+        "--input",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/archive.gfarcb",
+        "--output",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/restored.fa",
+        "--model",
+        "<LOCAL_PATH>",
+        "--gpu-ids",
+        "0",
+        "--workers",
+        "1",
+        "--dtype",
+        "bf16",
+        "--deterministic",
+        "--strict-deterministic"
+      ],
+      "elapsed_seconds": 2852.5915983160958,
+      "expected_worker_ids": [
+        0
+      ],
+      "host": "<REDACTED_IDENTIFIER>",
+      "kill_escalation_used": false,
+      "last_heartbeats": {
+        "0": {
+          "details": {
+            "completed_blocks": 245,
+            "elapsed_sec": 2850.356580018997,
+            "total_blocks": 245
+          },
+          "event": "worker_complete",
+          "format": "genosarc-heartbeat-v1",
+          "gpu_id": "0",
+          "host": "<REDACTED_IDENTIFIER>",
+          "phase": "decode",
+          "pid": 376368,
+          "sequence": 3000000,
+          "updated_epoch_ns": 1794154014486250008,
+          "updated_monotonic_ns": 2645187431146685,
+          "worker_id": 0
+        }
+      },
+      "leftover_pids_at_cleanup": [],
+      "log": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/logs/decode.log",
+      "pgid": 376346,
+      "phase": "decode",
+      "pid": 376346,
+      "pod": "<REDACTED_IDENTIFIER>",
+      "process_group_reaped": true,
+      "reason": "completed",
+      "remaining_pids": [],
+      "returncode": 0,
+      "status": "PASS",
+      "timeout_seconds": 7200
+    },
+    {
+      "command": [
+        "cmp",
+        "--",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/preparation/inputs/high_gc.fa",
+        "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/restored.fa"
+      ],
+      "elapsed_seconds": 0.17816089978441596,
+      "expected_worker_ids": [],
+      "host": "<REDACTED_IDENTIFIER>",
+      "kill_escalation_used": false,
+      "last_heartbeats": {},
+      "leftover_pids_at_cleanup": [],
+      "log": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/cases/high_gc_rep03/logs/compare.log",
+      "pgid": 391605,
+      "phase": "compare",
+      "pid": 391605,
+      "pod": "<REDACTED_IDENTIFIER>",
+      "process_group_reaped": true,
+      "reason": "completed",
+      "remaining_pids": [],
+      "returncode": 0,
+      "status": "PASS",
+      "timeout_seconds": 120
+    }
+  ],
+  "replicate": 3,
+  "restored_bytes": 1016692,
+  "restored_sha256": "68c161530509105fccb63a745bbc46284db056a39847de98e87bdd1f96d48db5",
+  "roundtrip_pass": true,
+  "sample_id": "high_gc",
+  "sequence_bases": 1000000,
+  "start1": 75000001,
+  "started_at_utc": "2026-11-08T14:30:39.605803+00:00",
+  "structure_exit_code": 0,
+  "workers": 1
+}

@@ -1,0 +1,163 @@
+{
+  "status": "PASS",
+  "checked_manifest_files": 1130,
+  "whole_genomes": 3,
+  "successful_workers": 180,
+  "a40_technical_repetitions": 3,
+  "a40_recomputed": {
+    "archive_bytes": {
+      "mean": 68546.66666666667,
+      "sample_sd": 2.309401076758503
+    },
+    "archive_bpb": {
+      "mean": 0.5483733333333333,
+      "sample_sd": 1.84752086140865e-05
+    },
+    "encode_wall_seconds": {
+      "mean": 2702.403333333333,
+      "sample_sd": 210.2214076475878
+    },
+    "decode_wall_seconds": {
+      "mean": 2852.583333333333,
+      "sample_sd": 48.25029049998905
+    }
+  },
+  "distinct_regions": 45,
+  "query_executions": 135,
+  "region_recomputed": {
+    "1 kb": {
+      "cli_process_wall_seconds": {
+        "median": 1520.4897869562265,
+        "p25": 1513.9101083356654,
+        "p75": 1525.513878738042
+      },
+      "cli_internal_elapsed_sec": {
+        "median": 1502.6961198232602,
+        "p25": 1494.6026135279099,
+        "p75": 1506.4870527674211
+      },
+      "wave_decode_elapsed_sec": {
+        "median": 1502.3467697568703,
+        "p25": 1494.2677881912095,
+        "p75": 1506.1230362515198
+      },
+      "access_amplification": {
+        "median": 1310.72,
+        "p25": 1310.72,
+        "p75": 1310.72
+      }
+    },
+    "100 kb": {
+      "cli_process_wall_seconds": {
+        "median": 1515.3924790951423,
+        "p25": 996.1887798408279,
+        "p75": 1524.6287109631812
+      },
+      "cli_internal_elapsed_sec": {
+        "median": 1497.186674628174,
+        "p25": 976.1951366619905,
+        "p75": 1504.0859451716533
+      },
+      "wave_decode_elapsed_sec": {
+        "median": 1496.846323421225,
+        "p25": 975.9468360958854,
+        "p75": 1503.3364525735378
+      },
+      "access_amplification": {
+        "median": 13.1072,
+        "p25": 10.19904,
+        "p75": 13.1072
+      }
+    },
+    "1 Mb": {
+      "cli_process_wall_seconds": {
+        "median": 3022.914560477948,
+        "p25": 1629.058722037822,
+        "p75": 3038.976041623624
+      },
+      "cli_internal_elapsed_sec": {
+        "median": 2995.7728715692647,
+        "p25": 1610.9200251211878,
+        "p75": 3016.0884058786323
+      },
+      "wave_decode_elapsed_sec": {
+        "median": 2995.2238882198,
+        "p25": 1610.6639174254378,
+        "p75": 3015.5352042458253
+      },
+      "access_amplification": {
+        "median": 2.62144,
+        "p25": 1.31072,
+        "p75": 2.62144
+      }
+    },
+    "2 Mb": {
+      "cli_process_wall_seconds": {
+        "median": 3361.1554880579934,
+        "p25": 3008.5083213115577,
+        "p75": 4562.17735863477
+      },
+      "cli_internal_elapsed_sec": {
+        "median": 3297.9480636403896,
+        "p25": 2989.8421151207294,
+        "p75": 4493.853813237511
+      },
+      "wave_decode_elapsed_sec": {
+        "median": 3297.445720508229,
+        "p25": 2989.3099487395957,
+        "p75": 4493.113014953444
+      },
+      "access_amplification": {
+        "median": 1.96608,
+        "p25": 1.31072,
+        "p75": 1.96608
+      }
+    },
+    "10 Mb": {
+      "cli_process_wall_seconds": {
+        "median": 13533.608468441758,
+        "p25": 13261.986521505285,
+        "p75": 13662.857343870448
+      },
+      "cli_internal_elapsed_sec": {
+        "median": 13480.148177971132,
+        "p25": 13196.596949660918,
+        "p75": 13590.543483654503
+      },
+      "wave_decode_elapsed_sec": {
+        "median": 13478.442214124836,
+        "p25": 13191.882800036343,
+        "p75": 13588.70287727099
+      },
+      "access_amplification": {
+        "median": 1.179648,
+        "p25": 1.1757777,
+        "p75": 1.1839068
+      }
+    },
+    "1 Mb boundary cases": {
+      "cli_process_wall_seconds": {
+        "median": 2590.7836398533545,
+        "p25": 1928.6714393205475,
+        "p75": 2622.97304127831
+      },
+      "cli_internal_elapsed_sec": {
+        "median": 2570.506469384767,
+        "p25": 1907.60246177949,
+        "p75": 2602.6560281650163
+      },
+      "wave_decode_elapsed_sec": {
+        "median": 2569.81289332686,
+        "p25": 1907.2827427908778,
+        "p75": 2602.04702442931
+      },
+      "access_amplification": {
+        "median": 2.022064,
+        "p25": 1.491782,
+        "p75": 2.060743
+      }
+    }
+  },
+  "full_fasta_baselines": 8,
+  "gpu_experiments_rerun": false
+}

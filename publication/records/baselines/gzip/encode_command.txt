@@ -1,0 +1,1 @@
+gzip -6 -c <SCRATCH_PATH> > <SCRATCH_PATH>

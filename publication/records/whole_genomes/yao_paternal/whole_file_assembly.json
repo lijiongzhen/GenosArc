@@ -1,0 +1,15 @@
+{
+  "format": "genosarc-source-assembly-v1",
+  "complete": true,
+  "output": "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/yao_paternal_run04/whole_genome_restored.fa",
+  "source_input_used_for_reconstruction": false,
+  "source_bytes": 2943678513,
+  "source_sha256": "03ccd659da910f3202d0e986aa3603f5a4b3bc29951c9e35fc46f84d8afd9b3f",
+  "restored_bytes": 2943678513,
+  "restored_sha256": "03ccd659da910f3202d0e986aa3603f5a4b3bc29951c9e35fc46f84d8afd9b3f",
+  "records": 23,
+  "chunks": 119,
+  "reference_bytes_equal": true,
+  "layout_metadata_sha256": "44723259934341c4abeeb2f9bd1bec79b6681f91743cdf5c355d1bd7a559ce98",
+  "layout_events_sha256": "78f33cc5d2d67a5fcb69bfb38ee5f0a7c3d5c2e111acd59d069741af9620e250"
+}

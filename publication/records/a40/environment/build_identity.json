@@ -1,0 +1,20 @@
+{
+  "base_commit": "8ccb906878e421de48930d591ff8babe66ff5455",
+  "changed_package_files": [
+    "genosarc/__init__.py",
+    "genosarc/codec_commands.py",
+    "genosarc/verify.py"
+  ],
+  "dependencies_equal_except_genosarc": true,
+  "files_checked": 29,
+  "model_and_schema_files_unchanged": true,
+  "original_a40_output_manifest_verified": true,
+  "original_package_unchanged": true,
+  "original_wheel_sha256": "d3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4",
+  "precheck_root": "<EXPERIMENT_ROOT>/output/20261107_genosarc_rc5_a40_batch64_precheck/run01",
+  "runtime_prefix": "<EXPERIMENT_ROOT>/script/20261107_genosarc_rc5_configurable_batch/venv",
+  "source_snapshot_sha256": "7c4bcfe96334a6d573ead020b160b797772ea4aea6b8d80d46d97f8dfb2f2273",
+  "version": "1.0.0rc5+batch.1",
+  "wheel_path": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/software/genosarc-1.0.0rc5+batch.1-py3-none-any.whl",
+  "wheel_sha256": "8f31e105a5dc4ccb2a1353b3a1b92b6b91248fde1d9f61e0404e8489f7bb8dd9"
+}

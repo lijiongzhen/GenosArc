@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Exercise new chunk orchestration using accepted GPU outputs; no new inference."""
+import json
+from pathlib import Path
+import shutil
+
+from config import BASE, CPU_CLI, OUTPUT, PREPARATION
+from full_run import run_chunk
+from supervisor import Supervisor, atomic_json
+
+
+class AcceptedOutputReplay:
+    def __init__(self, delegate, evidence):
+        self.delegate, self.evidence = delegate, evidence
+
+    def run(self, phase, command, **options):
+        if phase.endswith(('_compress', '_decompress')):
+            command = list(map(str, command))
+            case = self.evidence/'cluster/cases'/phase.split('_')[0]
+            target = Path(command[command.index('--output')+1])
+            if phase.endswith('_compress'):
+                shutil.copy2(case/'archive.gfarcb', target)
+            else:
+                chunk = phase.split('_')[0]
+                shutil.copy2(self.evidence/f'cluster/cases/{chunk}/decoded.fa', target)
+            print('[ACCEPTED OUTPUT REPLAY; NO INFERENCE]', phase, flush=True)
+            return
+        return self.delegate.run(phase, command, **options)
+
+
+def main():
+    root = OUTPUT/'cpu_harness_replay'
+    root.mkdir(exist_ok=False)
+    evidence = BASE/'output/20261103_genosarc_v1.0.0_rc5_release/github_evidence_verification/evidence'
+    reference = evidence/'inputs/multirecord_mixed_noeof_8gpu.fa'
+    supervisor = Supervisor(root, total_seconds=600)
+    supervisor.run('prepare', [CPU_CLI, 'prepare-cluster', '--fasta', reference,
+                   '--out-root', root, '--chunk-size', '5250000', '--ranks', '60'], timeout=120)
+    replay = AcceptedOutputReplay(supervisor, evidence)
+    monitor = type('Monitor', (), {})()
+    plan = json.loads((root/'chunk_manifest.json').read_text())
+    for row in plan['rows']:
+        run_chunk(row, CPU_CLI, root, root, replay, monitor)
+    supervisor.run('global_index', [CPU_CLI, 'build-global-index', '--out-root', root], timeout=60)
+    supervisor.run('validate_index', [CPU_CLI, 'validate-index', root/'whole_genome_coordinate_index.json'], timeout=60)
+    supervisor.run('assemble', [CPU_CLI, 'assemble-fasta', '--layout', root/'source_layout.json',
+                   '--chunks-root', root, '--output', root/'restored_original.fa',
+                   '--reference', reference], timeout=60)
+    supervisor.run('compare', ['cmp', '--', reference, root/'restored_original.fa'], timeout=60)
+    atomic_json(root/'cpu_replay_status.json', {'passed': True, 'replayed_chunks': len(plan['rows']),
+                'new_gpu_inference': False, 'purpose': 'new orchestration CLI argument and indexing/assembly integration',
+                'accepted_archives_reused': True, 'phase_process_groups_reaped': all(p['process_group_reaped'] for p in supervisor.reports)})
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Freeze the old coordinates against the accepted rc5 archives and source FASTA."""
+import argparse
+import csv
+from pathlib import Path
+import shutil
+import time
+
+from common import (HG38, INDEX_SHA, LEGACY, MODEL_SHA, PREPARATION, QUERY_SHA, SCHEMA_SHA,
+                    SOURCE, SOURCE_INDEX_SHA, SOURCE_SHA, WHEEL, WHEEL_SHA,
+                    build_queries, digest, read_json, reference_interval, require_hash)
+from supervisor import atomic_json
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--out-dir', type=Path, default=PREPARATION)
+    args = parser.parse_args()
+    root = args.out_dir.resolve()
+    root.mkdir(parents=True, exist_ok=False)
+    started = time.monotonic()
+    query_path = LEGACY/'input/region_queries.json'
+    index_path = HG38/'whole_genome_coordinate_index.json'
+    source_index_path = HG38/'source_sequence_index.json'
+    for path, expected in ((query_path, QUERY_SHA), (index_path, INDEX_SHA),
+                           (source_index_path, SOURCE_INDEX_SHA), (SOURCE, SOURCE_SHA),
+                           (WHEEL, WHEEL_SHA), (HG38/'SCHEMA_LOCK.json', SCHEMA_SHA)):
+        print('[FINGERPRINT]', path, flush=True)
+        require_hash(path, expected)
+    complete = read_json(HG38/'completion_status.json')
+    if not (complete['complete'] and complete['whole_source_file_roundtrip_ok']
+            and complete['source_sha256'] == SOURCE_SHA
+            and complete['model_asset_set_sha256'] == MODEL_SHA):
+        raise ValueError('hg38 source archive acceptance is incomplete')
+    index = read_json(index_path)
+    legacy = read_json(query_path)
+    if len(legacy['queries']) != 45 or legacy['seed'] != 20261021:
+        raise ValueError('unexpected frozen query set')
+    queries, loads = build_queries(legacy, index)
+    source_index = read_json(source_index_path)
+    records = {r['name']: r for r in source_index['records']}
+    with (LEGACY/'region_access_queries_all_replicates.tsv').open() as handle:
+        old_hashes = {(int(r['query_id']), r['region_1based']): r['expected_sha256']
+                      for r in csv.DictReader(handle, delimiter='\t')}
+    references = root/'references'
+    references.mkdir()
+    for query in queries:
+        path = references/f'q{query["query_id"]:03d}.seq'
+        path.write_bytes(reference_interval(SOURCE, records[query['contig']], query['start0'], query['end0']))
+        query['expected_sequence_sha256'] = digest(path)
+        query['reference'] = str(path.relative_to(root))
+        if query['expected_sequence_sha256'] != old_hashes[(query['query_id'], query['region_1based'])]:
+            raise ValueError(f'reference extraction disagrees with historical reference: {query["query_id"]}')
+    chunks = sorted({u['chunk_id'] for q in queries for u in index['entries']
+                     if u['global_unit_id'] in q['expected_unit_ids']})
+    archives = [a for a in index['archives'] if a['chunk_id'] in chunks]
+    for archive in archives:
+        require_hash(HG38/archive['archive'], archive['archive_sha256'])
+    shutil.copy2(query_path, root/'legacy_region_queries.json')
+    payload = {'format': 'genosarc-rc5-region-plan-v1', 'seed': legacy['seed'],
+               'queries': queries, 'archive_index': str(index_path), 'archive_index_sha256': INDEX_SHA,
+               'source_sha256': SOURCE_SHA, 'source_sequence_index_sha256': SOURCE_INDEX_SHA,
+               'legacy_queries_sha256': QUERY_SHA, 'wheel_sha256': WHEEL_SHA,
+               'archives': archives, 'worker_estimated_seconds': loads,
+               'timing_contract': 'One fresh installed CLI process per query. Process wall includes imports, model load, I/O, decoding, output and teardown. Wave times are reported separately. OS page caches are not flushed.',
+               'validation_contract': 'Exact requested sequence equality, length, SHA256 and CLI access-unit plan; extracted FASTA formatting is new, not the original source byte layout.'}
+    atomic_json(root/'region_queries.json', payload)
+    estimate = {'is_estimate_not_observed_result': True,
+                'method': 'rc5 measured batch160=880s, batch320=1505s interpolation; 140s prologue, >=240s small waves, 90s per command; greedy eight-GPU assignment',
+                'per_gpu_hours': [v/3600 for v in loads],
+                'central_node_hours_before_setup': max(loads)/3600,
+                'recommended_node_wall_hours': [5, 7], 'independent_nodes': 3,
+                'all_three_parallel_reservation_gpu_hours': [120, 168],
+                'largest_query_hours': max(q['estimated_seconds'] for q in queries)/3600}
+    atomic_json(root/'runtime_estimate.json', estimate)
+    files = {str(p.relative_to(root)): digest(p) for p in sorted(root.rglob('*')) if p.is_file()}
+    atomic_json(root/'preparation_ready.json', {'complete': True, 'queries': 45,
+                'wheel_sha256': WHEEL_SHA, 'archives_used': len(archives), 'file_sha256': files,
+                'elapsed_seconds': time.monotonic()-started})
+    print({'complete': True, 'out_dir': str(root), 'queries': 45, 'archives': len(archives), 'estimate': estimate}, flush=True)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,1 @@
+xz -6 -T8 -c <SCRATCH_PATH> > <SCRATCH_PATH>

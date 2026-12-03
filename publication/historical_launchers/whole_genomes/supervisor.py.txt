@@ -1,0 +1,264 @@
+"""Bounded subprocess execution; progress is measured on this host's monotonic clock."""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+from pathlib import Path
+import selectors
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+
+def atomic_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + f".tmp.{os.getpid()}")
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def group_members(pgid):
+    members = []
+    for path in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            # comm can contain spaces and parentheses; fields after its last ')' are stable.
+            tail = path.read_text().rsplit(")", 1)[1].split()
+            if int(tail[2]) == pgid:
+                members.append(int(path.parent.name))
+        except (OSError, ValueError, IndexError):
+            continue
+    return sorted(members)
+
+
+class PhaseFailure(RuntimeError):
+    def __init__(self, report):
+        self.report = report
+        super().__init__(f"{report['phase']}: {report['reason']}")
+
+
+class TaskInterrupted(RuntimeError):
+    """Do not use InterruptedError: selectors may swallow it and retry polling."""
+
+
+class Supervisor:
+    def __init__(self, root, total_seconds=10800, grace_seconds=30, poll_seconds=0.5,
+                 cancel_file=None):
+        self.root = Path(root)
+        self.started = time.monotonic()
+        self.deadline = self.started + total_seconds
+        self.grace = grace_seconds
+        self.poll = poll_seconds
+        self.identity = os.environ.get("POD_NAME") or os.environ.get("HOSTNAME") or socket.gethostname()
+        self.active_phase = None
+        self.reports = []
+        self.cancel_file = Path(cancel_file) if cancel_file else None
+        # Adopt orphaned grandchildren so even a TERM-ignoring worker can be reaped.
+        if sys.platform != "linux" or ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) != 0:
+            raise RuntimeError("Linux child-subreaper support is required")
+
+    def note(self, message):
+        line = f"[{time.strftime('%F %T')}] pod={self.identity} host={socket.gethostname()} {message}"
+        log = self.root / "logs/launcher.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+        print(line, flush=True)
+
+    @staticmethod
+    def _reap(pgid):
+        while True:
+            try:
+                pid, _ = os.waitpid(-pgid, os.WNOHANG)
+                if pid == 0:
+                    break
+            except ChildProcessError:
+                break
+
+    def _cleanup(self, proc, abnormal):
+        pgid = proc.pid
+        # First let multiprocessing finish its own normal teardown.
+        until = time.monotonic() + (0 if abnormal else 1)
+        while time.monotonic() < until:
+            proc.poll()
+            if proc.returncode is not None:
+                self._reap(pgid)
+            if not group_members(pgid):
+                break
+            time.sleep(0.05)
+        leftovers = group_members(pgid)
+        escalated = False
+        if leftovers:
+            try:
+                os.killpg(pgid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            until = time.monotonic() + self.grace
+            while time.monotonic() < until:
+                proc.poll()
+                if proc.returncode is not None:
+                    self._reap(pgid)
+                if not group_members(pgid):
+                    break
+                time.sleep(min(self.poll, 0.1))
+            if group_members(pgid):
+                escalated = True
+                try:
+                    os.killpg(pgid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        until = time.monotonic() + 5
+        while time.monotonic() < until:
+            proc.poll()
+            if proc.returncode is not None:
+                self._reap(pgid)
+            if not group_members(pgid):
+                break
+            time.sleep(0.05)
+        return {
+            "process_group_reaped": not group_members(pgid),
+            "remaining_pids": group_members(pgid),
+            "kill_escalation_used": escalated,
+            "leftover_pids_at_cleanup": leftovers,
+        }
+
+    def run(self, phase, command, *, timeout=600, env=None, heartbeat_dir=None,
+            workers=(), startup_timeout=1800, idle_timeout=1800, accept_codes=(0,)):
+        if self.active_phase:
+            raise RuntimeError("nested phases are not supported")
+        if self.cancel_file and self.cancel_file.exists():
+            raise RuntimeError("global abort before phase " + phase)
+        if time.monotonic() >= self.deadline:
+            raise RuntimeError("acceptance total deadline reached before phase " + phase)
+        log_path = self.root / "logs" / (phase + ".log")
+        report_path = self.root / "phases" / (phase + ".json")
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        started = time.monotonic()
+        report = {"phase": phase, "command": list(map(str, command)), "status": "STARTING",
+                  "pod": self.identity, "host": socket.gethostname(), "log": str(log_path),
+                  "expected_worker_ids": list(workers), "timeout_seconds": timeout}
+        atomic_json(self.root / "state.json", report)
+        self.note(f"[PHASE START] {phase} timeout={timeout}s")
+        proc = None
+        selector = selectors.DefaultSelector()
+        reason = None
+        pending = b""
+        observed = {}
+        last_progress = {worker: started for worker in workers}
+        last_signature = {}
+        running = set()
+        last_note = started
+        self.active_phase = phase
+        try:
+            with log_path.open("wb", buffering=0) as log:
+                proc = subprocess.Popen(list(map(str, command)), stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, start_new_session=True, env=env)
+                report["pid"] = report["pgid"] = proc.pid
+                os.set_blocking(proc.stdout.fileno(), False)
+                selector.register(proc.stdout, selectors.EVENT_READ)
+                while True:
+                    now = time.monotonic()
+                    if self.cancel_file and self.cancel_file.exists():
+                        reason = reason or "global_abort"
+                    for key, _ in selector.select(self.poll):
+                        data = os.read(key.fd, 65536)
+                        if data:
+                            log.write(data)
+                            pending += data
+                            while b"\n" in pending:
+                                line, pending = pending.split(b"\n", 1)
+                                self.note(f"[{phase}] {line.decode('utf-8', errors='replace')}")
+                        else:
+                            selector.unregister(key.fileobj)
+                    if heartbeat_dir:
+                        for worker in workers:
+                            path = Path(heartbeat_dir) / f"worker_{worker:03d}.json"
+                            try:
+                                content = path.read_bytes()
+                                heartbeat = json.loads(content)
+                            except (OSError, ValueError):
+                                continue
+                            observed[worker] = heartbeat
+                            if content != last_signature.get(worker):
+                                last_signature[worker] = content
+                                last_progress[worker] = now
+                            event = heartbeat.get("event")
+                            if event == "worker_failed":
+                                reason = f"worker_failed:{worker}"
+                                break
+                            if event in ("wave_complete", "worker_complete"):
+                                running.add(worker)
+                        if workers and len(running) == len(workers) and report["status"] != "RUNNING":
+                            report["status"] = "RUNNING"
+                            atomic_json(self.root / "state.json", report)
+                            self.note(f"[RUNNING] {phase}: all active workers reached wave/completion")
+                        for worker in workers:
+                            if observed.get(worker, {}).get("event") == "worker_complete":
+                                continue
+                            if worker not in running and now - started >= startup_timeout:
+                                reason = reason or f"first_wave_timeout:worker_{worker}"
+                            elif worker in running and now - last_progress[worker] >= idle_timeout:
+                                reason = reason or f"worker_progress_timeout:worker_{worker}"
+                    if now >= self.deadline:
+                        reason = reason or "acceptance_total_timeout"
+                    if now - started >= timeout:
+                        reason = reason or "phase_timeout"
+                    code = proc.poll()
+                    if reason:
+                        break
+                    if code is not None:
+                        if code not in accept_codes:
+                            reason = f"unexpected_exit:{code}"
+                        elif workers and any(observed.get(w, {}).get("event") != "worker_complete" for w in workers):
+                            reason = "incomplete_worker_heartbeats"
+                        break
+                    if now - last_note >= 60:
+                        last_note = now
+                        self.note(f"[WAIT] {phase} elapsed={now - started:.0f}s "
+                                  f"events={ {w: h.get('event') for w, h in observed.items()} }")
+                # Drain buffered output without waiting for descendants to close stdout.
+                while selector.get_map():
+                    ready = selector.select(0)
+                    if not ready:
+                        break
+                    for key, _ in ready:
+                        data = os.read(key.fd, 65536)
+                        if not data:
+                            selector.unregister(key.fileobj)
+                        else:
+                            log.write(data)
+                            pending += data
+                if pending:
+                    self.note(f"[{phase}] {pending.decode('utf-8', errors='replace').rstrip()}")
+        except BaseException as exc:
+            reason = reason or f"{type(exc).__name__}: {exc}"
+        finally:
+            selector.close()
+            cleanup = self._cleanup(proc, abnormal=bool(reason)) if proc else {
+                "process_group_reaped": True, "remaining_pids": [], "kill_escalation_used": False,
+                "leftover_pids_at_cleanup": [],
+            }
+            if proc and proc.stdout:
+                proc.stdout.close()
+            if not reason and cleanup["leftover_pids_at_cleanup"]:
+                reason = "orphaned_processes_after_success"
+            if not cleanup["process_group_reaped"]:
+                reason = "process_group_cleanup_failed"
+            report.update(cleanup)
+            report.update({"status": "FAIL" if reason else "PASS", "reason": reason or "completed",
+                           "returncode": proc.returncode if proc else None,
+                           "elapsed_seconds": time.monotonic() - started,
+                           "last_heartbeats": observed})
+            atomic_json(report_path, report)
+            atomic_json(self.root / "state.json", report)
+            self.reports.append(report)
+            self.active_phase = None
+            self.note(f"[PHASE END] {phase} status={report['status']} "
+                      f"elapsed={report['elapsed_seconds']:.1f}s reaped={report['process_group_reaped']}")
+        if reason:
+            raise PhaseFailure(report)
+        return report

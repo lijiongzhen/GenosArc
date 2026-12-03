@@ -1,0 +1,140 @@
+diff --git a/README.md b/README.md
+index 5a951e5..5a271f7 100644
+--- a/README.md
++++ b/README.md
+@@ -1,5 +1,10 @@
+ # GenosArc
+ 
++This independent checkout is the local `1.0.0rc5+batch.1` configurable-batch
++extension. See [the extension contract](docs/CONFIGURABLE_BATCH.md) for its
++scope, archive replay requirements, and distinction from the original RC5
++whole-genome experiments. The original RC5 documentation follows below.
++
+ GenosArc is a lossless FASTA archive codec that converts probabilities from
+ the public Genos-1.2B genomic language model into integer CDFs and range-coded
+ payloads. This repository is the publication-oriented extraction of the code
+diff --git a/pyproject.toml b/pyproject.toml
+index ac246eb..cb0b1cf 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "genosarc"
+-version = "1.0.0rc5"
++version = "1.0.0rc5+batch.1"
+ description = "Lossless FASTA archives driven by Genos genomic language-model probabilities"
+ readme = "README.md"
+ requires-python = ">=3.10"
+diff --git a/src/genosarc/__init__.py b/src/genosarc/__init__.py
+index 898d683..f370b74 100644
+--- a/src/genosarc/__init__.py
++++ b/src/genosarc/__init__.py
+@@ -1,4 +1,4 @@
+ """GenosArc: lossless FASTA archives driven by Genos probabilities."""
+ 
+-__version__ = "1.0.0rc5"
+-__release__ = "1.0.0-rc5"
++__version__ = "1.0.0rc5+batch.1"
++__release__ = "1.0.0-rc5+batch.1"
+diff --git a/src/genosarc/codec_commands.py b/src/genosarc/codec_commands.py
+index 9bf2c1c..98cdfa4 100644
+--- a/src/genosarc/codec_commands.py
++++ b/src/genosarc/codec_commands.py
+@@ -54,7 +54,10 @@ def add_runtime_arguments(
+     parser.add_argument("--progress-every-waves", type=_positive, default=1)
+     if encode:
+         parser.add_argument("--profile", choices=(PROFILE,), default=PROFILE)
+-        parser.add_argument("--per-gpu-batch", type=_positive, default=PER_GPU_BATCH)
++        parser.add_argument(
++            "--per-gpu-batch", type=_positive, default=PER_GPU_BATCH,
++            help="Maximum blocks per GPU wave; saved in the archive for exact decode replay (default: 320)",
++        )
+         parser.add_argument("--max-sequence-chars", type=_positive)
+         parser.add_argument("--model-repository", default=MODEL_REPOSITORY)
+         parser.add_argument("--model-revision", default=MODEL_REVISION)
+@@ -97,11 +100,10 @@ def _validate_runtime_args(args: argparse.Namespace) -> None:
+                 "expected": expected,
+                 "observed": getattr(args, name),
+             }
+-    if hasattr(args, "per_gpu_batch") and args.per_gpu_batch != PER_GPU_BATCH:
+-        runtime_mismatches["per_gpu_batch"] = {
+-            "expected": PER_GPU_BATCH,
+-            "observed": args.per_gpu_batch,
+-        }
++    if hasattr(args, "per_gpu_batch") and (
++        type(args.per_gpu_batch) is not int or args.per_gpu_batch <= 0
++    ):
++        raise SystemExit("--per-gpu-batch must be a positive integer")
+     if runtime_mismatches:
+         raise SystemExit(f"speed-v1 runtime is frozen: {runtime_mismatches}")
+     if hasattr(args, "model_revision"):
+@@ -236,8 +238,6 @@ def validate_v1_archive(path: Path, *, verify_raw_blobs: bool = True) -> dict[st
+         raise ValueError("archive is not scheduled as contiguous-wave-v1")
+     if int(codec.get("per_gpu_batch", -1)) != int(codec.get("wave_batch_size", -2)):
+         raise ValueError("archive per_gpu_batch and wave_batch_size disagree")
+-    if int(codec["wave_batch_size"]) != PER_GPU_BATCH:
+-        raise ValueError(f"archive does not use the frozen wave batch {PER_GPU_BATCH}")
+     if codec.get("deterministic") is not True or codec.get("strict_deterministic") is not True:
+         raise ValueError("archive does not record deterministic and strict-deterministic execution")
+     if verify_raw_blobs:
+diff --git a/src/genosarc/verify.py b/src/genosarc/verify.py
+index bf43cf3..6d3bfdf 100644
+--- a/src/genosarc/verify.py
++++ b/src/genosarc/verify.py
+@@ -13,7 +13,6 @@ from .archive_codec import decode_compact_block_index, load_raw_blobs, raw_side_
+ from .codec_commands import (
+     MODEL_ASSET_SET_SHA256,
+     MODEL_REVISION,
+-    PER_GPU_BATCH,
+     _validate_runtime_args,
+     add_runtime_arguments,
+     decompress_archive,
+@@ -58,8 +57,6 @@ def verify_structure(path: Path) -> dict[str, object]:
+         raise ValueError("archive scheduling is not contiguous-wave-v1")
+     if int(codec["per_gpu_batch"]) != int(codec["wave_batch_size"]):
+         raise ValueError("per_gpu_batch and wave_batch_size disagree")
+-    if int(codec["wave_batch_size"]) != PER_GPU_BATCH:
+-        raise ValueError("archive does not use the frozen wave batch")
+     if codec.get("deterministic") is not True or codec.get("strict_deterministic") is not True:
+         raise ValueError("archive does not record strict deterministic execution")
+     if (
+diff --git a/tests/test_cli_cluster_verify.py b/tests/test_cli_cluster_verify.py
+index 9e446fe..622f5b6 100644
+--- a/tests/test_cli_cluster_verify.py
++++ b/tests/test_cli_cluster_verify.py
+@@ -42,8 +42,8 @@ class CliClusterVerifyTest(unittest.TestCase):
+         )
+ 
+     def test_rc5_release_version(self) -> None:
+-        self.assertEqual(__version__, "1.0.0rc5")
+-        self.assertEqual(__release__, "1.0.0-rc5")
++        self.assertEqual(__version__, "1.0.0rc5+batch.1")
++        self.assertEqual(__release__, "1.0.0-rc5+batch.1")
+         self.assertEqual(PINNED_MODEL_REVISION, MODEL_REVISION)
+ 
+     def test_muxi_launchers_include_bounded_startup_and_determinism(self) -> None:
+@@ -186,7 +186,7 @@ class CliClusterVerifyTest(unittest.TestCase):
+                 self.assertEqual(runtime_check_main(), 0)
+             payload = json.loads(report.read_text())
+             self.assertEqual(payload["format"], "genosarc-runtime-report-v1")
+-            self.assertEqual(payload["genosarc_release"], "1.0.0-rc5")
++            self.assertEqual(payload["genosarc_release"], "1.0.0-rc5+batch.1")
+             self.assertEqual(payload["gpus"], {"count": 1, "names": ["MetaX C550"]})
+             self.assertEqual(payload["requirements"]["mismatches"], {})
+             self.assertEqual(
+diff --git a/tests/test_release_metadata.py b/tests/test_release_metadata.py
+index 0c084ca..7b7afd5 100644
+--- a/tests/test_release_metadata.py
++++ b/tests/test_release_metadata.py
+@@ -15,8 +15,8 @@ class ReleaseMetadataTest(unittest.TestCase):
+         version = re.search(r'^version = "([^"]+)"$', project, re.MULTILINE)
+         self.assertIsNotNone(version)
+         self.assertEqual(version.group(1), __version__)
+-        self.assertEqual(__version__, "1.0.0rc5")
+-        self.assertEqual(__release__, "1.0.0-rc5")
++        self.assertEqual(__version__, "1.0.0rc5+batch.1")
++        self.assertEqual(__release__, "1.0.0-rc5+batch.1")
+         self.assertIn(
+             'Repository = "https://github.com/lijiongzhen/GenosArc.git"', project
+         )

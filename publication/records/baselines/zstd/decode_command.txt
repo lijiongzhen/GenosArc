@@ -1,0 +1,1 @@
+zstd -q -T8 -dc <SCRATCH_PATH> > <SCRATCH_PATH>

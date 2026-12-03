@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "original_rc5_wheel_sha256": "d3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4",
+  "original_a40_wheel_sha256": "8f31e105a5dc4ccb2a1353b3a1b92b6b91248fde1d9f61e0404e8489f7bb8dd9",
+  "a40_source_snapshot_sha256": "7c4bcfe96334a6d573ead020b160b797772ea4aea6b8d80d46d97f8dfb2f2273",
+  "matching_source_manifest_files": 103,
+  "wheel_package_files_matching_source": 29,
+  "changed_package_files_relative_to_rc5": [
+    "genosarc/__init__.py",
+    "genosarc/codec_commands.py",
+    "genosarc/verify.py"
+  ],
+  "original_artifacts_rebuilt": false
+}

@@ -1,0 +1,64 @@
+{
+  "dataset": "T2T-YAO v2.0",
+  "files": [
+    {
+      "accession": "GWHGEYB00000000.1",
+      "base_counts_case_insensitive": {
+        "A": 862622138,
+        "C": 593804429,
+        "G": 596742999,
+        "N": 0,
+        "T": 861361607
+      },
+      "compressed_bytes": 827966748,
+      "compressed_sha256": "688ea274536a44c24839d9cd92a728e60a8600441d7c8a120faa6c1e6403a502",
+      "decompressed_fasta_sha256": "03ccd659da910f3202d0e986aa3603f5a4b3bc29951c9e35fc46f84d8afd9b3f",
+      "expected_compressed_bytes": 827966748,
+      "file": "GWHGEYB00000000.1.genome.fasta.gz",
+      "haplotype": "paternal",
+      "lowercase_bases": 0,
+      "other_bases": 0,
+      "records": 23,
+      "sequence_chars": 2914531173,
+      "sequence_lines": 29145322,
+      "uncompressed_bytes": 2943678513,
+      "uncompressed_file": "GWHGEYB00000000.1.genome.fasta",
+      "uncompressed_matches_stream_sha256": true,
+      "uncompressed_sha256": "03ccd659da910f3202d0e986aa3603f5a4b3bc29951c9e35fc46f84d8afd9b3f",
+      "url": "https://download.cncb.ac.cn/gwh/Animals/Homo_sapiens_T2T_YAO_v2_pat_GWHGEYB00000000.1/GWHGEYB00000000.1.genome.fasta.gz"
+    },
+    {
+      "accession": "GWHGEYC00000000.1",
+      "base_counts_case_insensitive": {
+        "A": 893544435,
+        "C": 617378991,
+        "G": 616524222,
+        "N": 0,
+        "T": 895813959
+      },
+      "compressed_bytes": 863758748,
+      "compressed_sha256": "f92c83bf4945769899c8ed57cc804f92773733a317c0ca036d828a828dbf2bd9",
+      "decompressed_fasta_sha256": "0eea3f8d6939a9be43cdaa92d49e3db17cc36d21fa1d892e177a6056eff45ea0",
+      "expected_compressed_bytes": 863758748,
+      "file": "GWHGEYC00000000.1.genome.fasta.gz",
+      "haplotype": "maternal",
+      "lowercase_bases": 0,
+      "other_bases": 0,
+      "records": 24,
+      "sequence_chars": 3023261607,
+      "sequence_lines": 30232628,
+      "uncompressed_bytes": 3053496334,
+      "uncompressed_file": "GWHGEYC00000000.1.genome.fasta",
+      "uncompressed_matches_stream_sha256": true,
+      "uncompressed_sha256": "0eea3f8d6939a9be43cdaa92d49e3db17cc36d21fa1d892e177a6056eff45ea0",
+      "url": "https://download.cncb.ac.cn/gwh/Animals/Homo_sapiens_T2T_YAO_v2_mat_GWHGEYC00000000.1/GWHGEYC00000000.1.genome.fasta.gz"
+    }
+  ],
+  "license_reported_by_resource": "CC0-1.0",
+  "official_resource": "https://github.com/KANGYUlab/T2T-YAO-resources",
+  "release": "v2.0",
+  "training_exclusion": {
+    "basis": "explicit confirmation supplied by the project owner on 2026-10-18",
+    "not_used_for_genos_base_model_training": true
+  }
+}

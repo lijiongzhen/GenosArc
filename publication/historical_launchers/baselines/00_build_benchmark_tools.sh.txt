@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+GIGASCIENCE_ROOT=$(cd -- "${SCRIPT_DIR}/../.." && pwd)
+OUT_ROOT=${OUT_ROOT:-${GIGASCIENCE_ROOT}/output/20261013_full_hg38_unified_compressor_benchmark}
+TOOLS_ROOT=${TOOLS_ROOT:-${OUT_ROOT}/software}
+PREFIX=${PREFIX:-${TOOLS_ROOT}/prefix}
+DOWNLOAD_DIR=${DOWNLOAD_DIR:-${TOOLS_ROOT}/downloads}
+SOURCE_DIR=${SOURCE_DIR:-${TOOLS_ROOT}/src}
+BUILD_DIR=${BUILD_DIR:-${TOOLS_ROOT}/build}
+BUILD_JOBS=${BUILD_JOBS:-8}
+
+mkdir -p "${PREFIX}/bin" "${DOWNLOAD_DIR}" "${SOURCE_DIR}" "${BUILD_DIR}"
+
+fetch_release() {
+    local url=$1
+    local name=$2
+    local expected_sha=$3
+    local target="${DOWNLOAD_DIR}/${name}"
+    local partial="${target}.part"
+
+    if [[ ! -f "${target}" ]] || ! printf '%s  %s\n' "${expected_sha}" "${target}" | sha256sum -c - >/dev/null 2>&1; then
+        echo "[DOWNLOAD] ${url}"
+        curl -L --fail --retry 3 "${url}" -o "${partial}"
+        printf '%s  %s\n' "${expected_sha}" "${partial}" | sha256sum -c -
+        mv -f "${partial}" "${target}"
+    fi
+    printf '%s  %s\n' "${expected_sha}" "${target}" | sha256sum -c -
+}
+
+extract_release() {
+    local archive=$1
+    local extracted_dir=$2
+    if [[ ! -d "${SOURCE_DIR}/${extracted_dir}" ]]; then
+        echo "[EXTRACT] ${archive}"
+        tar -xf "${DOWNLOAD_DIR}/${archive}" -C "${SOURCE_DIR}"
+    fi
+}
+
+clone_at_commit() {
+    local url=$1
+    local directory=$2
+    local commit=$3
+    if [[ ! -d "${directory}/.git" ]]; then
+        git clone --recurse-submodules "${url}" "${directory}"
+    fi
+    git -C "${directory}" fetch --tags origin
+    git -C "${directory}" checkout --detach "${commit}"
+    git -C "${directory}" submodule update --init --recursive
+}
+
+fetch_release \
+    https://ftp.gnu.org/gnu/gzip/gzip-1.14.tar.xz \
+    gzip-1.14.tar.xz \
+    01a7b881bd220bfdf615f97b8718f80bdfd3f6add385b993dcf6efd14e8c0ac6
+extract_release gzip-1.14.tar.xz gzip-1.14
+if [[ ! -x "${PREFIX}/bin/gzip" ]]; then
+    mkdir -p "${BUILD_DIR}/gzip-1.14"
+    (
+        cd "${BUILD_DIR}/gzip-1.14"
+        "${SOURCE_DIR}/gzip-1.14/configure" --prefix="${PREFIX}"
+        make -j "${BUILD_JOBS}"
+        make install
+    )
+fi
+
+fetch_release \
+    https://github.com/samtools/htslib/releases/download/1.24/htslib-1.24.tar.bz2 \
+    htslib-1.24.tar.bz2 \
+    28a8de191381c7a97a35675ceac76fa1ea95e7b678d6a2e9d600a7874e4077de
+extract_release htslib-1.24.tar.bz2 htslib-1.24
+if [[ ! -x "${PREFIX}/bin/bgzip" ]]; then
+    (
+        cd "${SOURCE_DIR}/htslib-1.24"
+        ./configure --prefix="${PREFIX}" --disable-libcurl
+        make -j "${BUILD_JOBS}"
+        make install
+    )
+fi
+
+fetch_release \
+    https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz \
+    zstd-1.5.7.tar.gz \
+    eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+extract_release zstd-1.5.7.tar.gz zstd-1.5.7
+if [[ ! -x "${PREFIX}/bin/zstd" ]]; then
+    make -C "${SOURCE_DIR}/zstd-1.5.7" -j "${BUILD_JOBS}"
+    make -C "${SOURCE_DIR}/zstd-1.5.7" PREFIX="${PREFIX}" install
+fi
+
+fetch_release \
+    https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz \
+    xz-5.8.4.tar.gz \
+    0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9
+extract_release xz-5.8.4.tar.gz xz-5.8.4
+if [[ ! -x "${PREFIX}/bin/xz" ]]; then
+    mkdir -p "${BUILD_DIR}/xz-5.8.4"
+    (
+        cd "${BUILD_DIR}/xz-5.8.4"
+        "${SOURCE_DIR}/xz-5.8.4/configure" --prefix="${PREFIX}"
+        make -j "${BUILD_JOBS}"
+        make install
+    )
+fi
+
+MFC_DIR="${SOURCE_DIR}/mfcompress-b256f850"
+clone_at_commit \
+    https://github.com/cobilab/mfcompress.git \
+    "${MFC_DIR}" \
+    b256f85076f8c338616b015ade82e19d058d67bd
+if [[ ! -x "${PREFIX}/bin/MFCompressC" ]] || [[ ! -x "${PREFIX}/bin/MFCompressD" ]]; then
+    # MFCompress 1.01 uses GNU89 inline semantics and otherwise fails to link
+    # with current GCC defaults.
+    make -C "${MFC_DIR}" -f Makefile.linux clean
+    make -C "${MFC_DIR}" -f Makefile.linux -j "${BUILD_JOBS}" \
+        CFLAGS='-O2 -Wall -D_FILE_OFFSET_BITS=64 -fgnu89-inline'
+    install -m 0755 "${MFC_DIR}/MFCompressC" "${PREFIX}/bin/MFCompressC"
+    install -m 0755 "${MFC_DIR}/MFCompressD" "${PREFIX}/bin/MFCompressD"
+fi
+
+GECO3_DIR="${SOURCE_DIR}/geco3-6d5c4f45"
+clone_at_commit \
+    https://github.com/cobilab/geco3.git \
+    "${GECO3_DIR}" \
+    6d5c4f45ee7fe785de12414f19376519121d78ba
+if [[ ! -x "${PREFIX}/bin/GeCo3" ]] || [[ ! -x "${PREFIX}/bin/GeDe3" ]]; then
+    make -C "${GECO3_DIR}/src" -j "${BUILD_JOBS}"
+    install -m 0755 "${GECO3_DIR}/src/GeCo3" "${PREFIX}/bin/GeCo3"
+    install -m 0755 "${GECO3_DIR}/src/GeDe3" "${PREFIX}/bin/GeDe3"
+fi
+
+NAF_DIR="${SOURCE_DIR}/naf-v1.3.0"
+clone_at_commit \
+    https://github.com/KirillKryukov/naf.git \
+    "${NAF_DIR}" \
+    v1.3.0
+if [[ ! -x "${PREFIX}/bin/ennaf" ]] || [[ ! -x "${PREFIX}/bin/unnaf" ]]; then
+    make -C "${NAF_DIR}" -j "${BUILD_JOBS}" prefix="${PREFIX}"
+    make -C "${NAF_DIR}" prefix="${PREFIX}" install
+fi
+
+export PATH="${PREFIX}/bin:${PATH}"
+export LD_LIBRARY_PATH="${PREFIX}/lib:${LD_LIBRARY_PATH:-}"
+VERSIONS_FILE="${TOOLS_ROOT}/tool_versions.txt"
+{
+    date --iso-8601=seconds
+    hostname
+    gcc --version | head -1
+    gzip --version | head -1
+    bgzip --version | head -2
+    zstd --version | head -1
+    xz --version | head -1
+    MFCompressC -V | head -2
+    GeCo3 -V 2>&1 | head -8
+    ennaf --version 2>&1
+    unnaf --version 2>&1
+} > "${VERSIONS_FILE}"
+
+echo "[DONE] Tools installed in ${PREFIX}"
+echo "[DONE] Versions recorded in ${VERSIONS_FILE}"

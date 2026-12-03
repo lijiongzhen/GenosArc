@@ -1,0 +1,10 @@
+tool	profile	config	version	input_scope	recovery_semantics	timing_statistic	repetitions	archive_bytes	archive_bpb	encode_elapsed_sec	encode_max_rss_kb	decode_elapsed_sec	decode_max_rss_kb	roundtrip
+GeCo3	practical	legacy-practical	                          |    GeCo3 1.0   |                           	acgt-sequence-only	acgt-sequence-only	single_run	1	605078182	1.647785167	3947.06	134336	3967.52	134084	true
+MFCompress	practical	legacy-practical	MFCompressC version 1.01 	full-fasta	fasta-record-lossless-layout-normalized	single_run	1	618463523	1.602088518	138.36	527384	130.31	526592	true
+NAF	practical	legacy-practical	ennaf - NAF compressor, version 1.3.0, 2021-05-17 	full-fasta	fasta-record-lossless-external-line-length-60	single_run	1	687747034	1.781562834	10.43	7300	3.46	15560	true
+bgzip	practical	legacy-practical	bgzip (htslib) 1.24 	full-fasta	byte-exact-file	single_run	1	795857328	2.061615342	46.92	8520	1.79	5936	true
+gzip	practical	legacy-practical	gzip 1.14 	full-fasta	byte-exact-file	single_run	1	878968750	2.276909939	564.13	2144	11.45	2100	true
+xz	practical	legacy-practical	xz (XZ Utils) 5.8.4 	full-fasta	byte-exact-file	single_run	1	722428304	1.871402351	559.03	1042088	4.25	478472	true
+zstd	practical	legacy-practical	*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet *** 	full-fasta	byte-exact-file	single_run	1	906499632	2.348226853	2.69	127860	4.60	6792	true
+AGC	practical	default	AGC (Assembled Genomes Compressor) v. 3.2.5 [build 20261016.1]	full-fasta	byte-exact-for-fixed-input-external-line-length-60	median	3	694864113.0	1.799999152	87.110000000	26307316.0	3.270000000	5472872.0	true
+MBGC2	practical	default_m1	Multiple Bacteria Genome Compressor (MBGC) v2.1.6 (c) Tomasz Kowalski, Szymon Grabowski, 2026	full-fasta	byte-exact-for-fixed-well-formed-fasta	median	3	632554591.0	1.638590490	286.270000000	17592880.0	52.080000000	9437072.0	true

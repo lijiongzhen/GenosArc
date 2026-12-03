@@ -1,0 +1,1 @@
+ennaf -1 --strict --fasta --temp-dir <SCRATCH_PATH> <SCRATCH_PATH> -o <SCRATCH_PATH> 

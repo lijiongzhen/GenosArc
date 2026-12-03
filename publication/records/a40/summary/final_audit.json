@@ -1,0 +1,30 @@
+{
+  "all_owned_compute_used_only_target_gpu": true,
+  "all_stored_blobs_identical": true,
+  "audited_at_utc": "2026-11-08T16:07:10.681890+00:00",
+  "frozen_inputs_software_launchers_environment_match": true,
+  "gpu_streams_checked_from_raw_samples": 6,
+  "independent_cmp_sha_size_passes": 3,
+  "legacy_all_chunk_archives_rehashed": false,
+  "legacy_completion_and_representative_archives_unchanged": true,
+  "model_initial_final_match": true,
+  "other_gpu_activity_samples": {
+    "high_gc_rep01": {
+      "decode": 0,
+      "encode": 0
+    },
+    "high_gc_rep02": {
+      "decode": 23,
+      "encode": 5
+    },
+    "high_gc_rep03": {
+      "decode": 0,
+      "encode": 0
+    }
+  },
+  "other_gpu_compute_apps_at_end": [],
+  "pass": true,
+  "phase_reports_passed_and_reaped": 19,
+  "precheck_manifest_still_valid": true,
+  "target_gpu_compute_apps_at_end": []
+}

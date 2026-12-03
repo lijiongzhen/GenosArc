@@ -1,0 +1,37 @@
+[
+  {
+    "name": "genosarc-1.0.0rc5+batch.1-py3-none-any.whl",
+    "bytes": 108295,
+    "sha256": "8f31e105a5dc4ccb2a1353b3a1b92b6b91248fde1d9f61e0404e8489f7bb8dd9"
+  },
+  {
+    "name": "genosarc-1.0.0rc5-batch.1-original-source.tar.gz",
+    "bytes": 163247,
+    "sha256": "7c4bcfe96334a6d573ead020b160b797772ea4aea6b8d80d46d97f8dfb2f2273"
+  },
+  {
+    "name": "genosarc-a40-test-data-20261203.tar.gz",
+    "bytes": 482458,
+    "sha256": "54816030acc8f95fc18e7cbc425f533bcdb55872de9d2dd871b248afaeb8da64"
+  },
+  {
+    "name": "genosarc-hg38-archives-20261203.tar.gz",
+    "bytes": 286234144,
+    "sha256": "85243ea16c1306e01ae5166a519f7c23f8a68a81e0650b01def631971b658492"
+  },
+  {
+    "name": "genosarc-region-expected-outputs-20261203.tar.gz",
+    "bytes": 19622646,
+    "sha256": "cd70df9efc881ccfd7ba12e9f1864c6cbb7e51acdb4e839c85998f1f7a064b77"
+  },
+  {
+    "name": "genosarc-yao_maternal-archives-20261203.tar.gz",
+    "bytes": 283043716,
+    "sha256": "adbdf9b5036578e2f4c1e96368350d049d96c643444180e87a6574ea9e35b0f1"
+  },
+  {
+    "name": "genosarc-yao_paternal-archives-20261203.tar.gz",
+    "bytes": 265834073,
+    "sha256": "303d9bbdd56b777d048a2b861453c888640b1f9be98ee9007cacf3f4e28ab93d"
+  }
+]

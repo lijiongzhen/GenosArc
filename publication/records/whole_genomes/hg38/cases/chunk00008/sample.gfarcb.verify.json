@@ -1,0 +1,20 @@
+{
+  "archive": "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/hg38_run01/cases/chunk00008/sample.gfarcb",
+  "elapsed_sec": 0.19353532791137695,
+  "operation": "verify",
+  "status": "ok",
+  "structural": {
+    "archive_bytes": 2526839,
+    "archive_sha256": "d590d9c7118274246910b62e22b4181a700dbe2af14d5b5a2ac1753e0791092f",
+    "block_layout": "pass",
+    "blocks": 6568,
+    "model_revision": "7774c6bff2af54869436ffa02ef51e944ebbb8a8",
+    "original_sha256": "d450e545f243a9b05bb32075265d34ef8e9ce329ccb793cf7471a16fb0343b2b",
+    "raw_blob_checksums": "pass",
+    "schema": "genosarc-gfarcb/v2",
+    "side_stream_counts": "pass",
+    "stored_blob_checksums": "pass",
+    "total_sequence_chars": 27000000
+  },
+  "verification_level": "structural"
+}

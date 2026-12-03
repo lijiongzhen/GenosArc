@@ -1,0 +1,44 @@
+{
+  "query_id": 30,
+  "category": "random_2000000",
+  "contig": "chr12",
+  "start0": 12767061,
+  "end0": 14767061,
+  "requested_bases": 2000000,
+  "region_1based": "chr12:12767062-14767061",
+  "expected_unit_ids": [
+    1808,
+    1809,
+    1810
+  ],
+  "expected_unit_blocks": [
+    320,
+    320,
+    320
+  ],
+  "expected_unit_kinds": [
+    "anchored-wave",
+    "anchored-wave",
+    "anchored-wave"
+  ],
+  "expected_access_units": 3,
+  "expected_decoded_reference_bases": 3932160,
+  "estimated_seconds": 4605.0,
+  "expected_access_amplification": 1.96608,
+  "timeout_seconds": 9189,
+  "assigned_gpu": 5,
+  "expected_sequence_sha256": "dac5885e80c118ad75919e1ec99809ea24232da090743f97ec9d0d5ef8e4b87d",
+  "reference": "references/q030.seq",
+  "exact": true,
+  "sequence_sha256": "dac5885e80c118ad75919e1ec99809ea24232da090743f97ec9d0d5ef8e4b87d",
+  "output_fasta_sha256": "b6e7c5262f6fc0e347df53d15d4caccfacfd3f3511d0233d8d53a11bed658dab",
+  "access_units": 3,
+  "decoded_reference_bases": 3932160,
+  "access_amplification": 1.96608,
+  "cli_internal_elapsed_sec": 4525.394558859058,
+  "wave_decode_elapsed_sec": 4524.087800967507,
+  "physical_gpu": 5,
+  "cli_process_wall_seconds": 4593.312107918784,
+  "complete": true,
+  "process_group_reaped": true
+}

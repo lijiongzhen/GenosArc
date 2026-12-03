@@ -1,0 +1,74 @@
+{
+  "hg38": {
+    "path": "<EXPERIMENT_ROOT>/data/20261024_ucsc_hg38_canonical_reconstruction/hg38_canonical_25_uppercase_60.fa",
+    "sha256": "ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce",
+    "bytes": 3139758018,
+    "bases": 3088286401,
+    "records": 25,
+    "definition": "UCSC hg38 canonical 25; uppercase, short chr headers, 60 columns",
+    "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz",
+    "chunks": 127,
+    "rank_min_bases": 36862236,
+    "rank_max_bases": 54000000,
+    "preparation_seconds": 199.08820595405996,
+    "plan_files_sha256": {
+      "chunk_manifest.json": "f900f76aae1b900863b1a6619e97a46bd093f59d83eca05447b46a1fc4dcf150",
+      "chunk_manifest.tsv": "1ca9c7bd0f79ecd417900015f3665c212a267b1ec00a27b97d324f0ca2774d07",
+      "prepare.log": "0fc714299e25256ad9ebc351d5486354be40a2cabd5839e598a3e481f0cf34d6",
+      "source_fasta.sha256": "a9ae77d01d8ee2cce1a779805e3eb0728b3bb883b5a04d7457142fd94b8b94fb",
+      "source_layout.events.jsonl.gz": "11f20848ebd9ff7f2fbee652243d9e8abe5607887d3fbc0532492ccef6950d65",
+      "source_layout.json": "bafa25dcee053360b1ff7efcf196a327709ad7e67e9e7610b8ce0dfce15d80a6",
+      "source_sequence_index.json": "e71e4d945afc018ea2742dba29a96fcb026f741d115f088554f7bb93c4a0dcfa",
+      "worker_assignment.tsv": "aa9623e289736c2a5a25332fa2904005407dad047398f2e2b865f0dc7fbdce7c"
+    },
+    "verified": true
+  },
+  "yao_paternal": {
+    "path": "<EXPERIMENT_ROOT>/data/20261018_T2T_YAO_v2.0/GWHGEYB00000000.1.genome.fasta",
+    "sha256": "03ccd659da910f3202d0e986aa3603f5a4b3bc29951c9e35fc46f84d8afd9b3f",
+    "bytes": 2943678513,
+    "bases": 2914531173,
+    "records": 23,
+    "definition": "T2T-YAO v2.0 paternal GWHGEYB00000000.1; original decompressed FASTA",
+    "url": "https://download.cncb.ac.cn/gwh/Animals/Homo_sapiens_T2T_YAO_v2_pat_GWHGEYB00000000.1/GWHGEYB00000000.1.genome.fasta.gz",
+    "chunks": 119,
+    "rank_min_bases": 27000000,
+    "rank_max_bases": 54000000,
+    "preparation_seconds": 134.0095680062659,
+    "plan_files_sha256": {
+      "chunk_manifest.json": "9cfc303f503970581ba48bc78fe3ee0d28be8f1a6832451aa40f6b6cc0319515",
+      "chunk_manifest.tsv": "e5560c94f134bbfba9679dc856419591b33d83fead7291872ffba15ac8c11c04",
+      "prepare.log": "edc544ece52e766e746147cc2cb1f19985e5d41a16e38aa208304d5cb3eed4eb",
+      "source_fasta.sha256": "a8ad1f28116f0111e938e2063f20766d0eb7ebbb0d0a85f556a33db5cab67f75",
+      "source_layout.events.jsonl.gz": "78f33cc5d2d67a5fcb69bfb38ee5f0a7c3d5c2e111acd59d069741af9620e250",
+      "source_layout.json": "44723259934341c4abeeb2f9bd1bec79b6681f91743cdf5c355d1bd7a559ce98",
+      "source_sequence_index.json": "eef92c1ff947fb012a77248ae00425812b70b99b71ffe6b954840614bbe9dd44",
+      "worker_assignment.tsv": "eeda84243a03eba1fc967358ccb9d97332e36853a123c60786b341a403bd48a6"
+    },
+    "verified": true
+  },
+  "yao_maternal": {
+    "path": "<EXPERIMENT_ROOT>/data/20261018_T2T_YAO_v2.0/GWHGEYC00000000.1.genome.fasta",
+    "sha256": "0eea3f8d6939a9be43cdaa92d49e3db17cc36d21fa1d892e177a6056eff45ea0",
+    "bytes": 3053496334,
+    "bases": 3023261607,
+    "records": 24,
+    "definition": "T2T-YAO v2.0 maternal GWHGEYC00000000.1; original decompressed FASTA",
+    "url": "https://download.cncb.ac.cn/gwh/Animals/Homo_sapiens_T2T_YAO_v2_mat_GWHGEYC00000000.1/GWHGEYC00000000.1.genome.fasta.gz",
+    "chunks": 122,
+    "rank_min_bases": 29462514,
+    "rank_max_bases": 54000000,
+    "preparation_seconds": 141.13489816803485,
+    "plan_files_sha256": {
+      "chunk_manifest.json": "897029fa3c546ba8043024f5da43fa6f6761d9b4d776ebca10e1aba1252ecfb0",
+      "chunk_manifest.tsv": "19ccb72f684f95d392e2a2445fee8a304bc2f06c60d512610a7e64bbe4dd58fc",
+      "prepare.log": "acf56f025e124258c84dd7ed0f167cea5bf663524958a90157788c66289aa1e6",
+      "source_fasta.sha256": "49805babf076302182fe3bb575ca51b5ecb004ce9f4aa2271eca98c443bc38de",
+      "source_layout.events.jsonl.gz": "84b6fcda9ea170cb0ba16da9b9ebc4e640e2d85aec25e5460091f7d0fe6efbd2",
+      "source_layout.json": "84cb8482284fb5f1c93da86f1f778badbf33ab7c08ca46b638ec2f050d179eef",
+      "source_sequence_index.json": "ca90df78d680342978fe16cb007c3495613271da700498500dc9bd4c02501c83",
+      "worker_assignment.tsv": "9e6141993df399e59e521ed87029ab7f8cf29875111598a11013299ab6ae72aa"
+    },
+    "verified": true
+  }
+}

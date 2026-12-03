@@ -1,0 +1,42 @@
+"""Frozen inputs and the accepted release; no model or codec implementation here."""
+from pathlib import Path
+
+BASE = Path('<EXPERIMENT_ROOT>')
+OUTPUT = BASE / 'output/20261104_genosarc_rc5_full_genomes'
+PREPARATION = OUTPUT / 'preparation'
+MODEL = Path('<LOCAL_PATH>')
+WHEELHOUSE = BASE / 'output/20261025_genosarc_v1.0.0_rc4_runtime_wheelhouse'
+CPU_CLI = BASE / 'output/20261103_genosarc_rc5_wheel_cpu_acceptance/runtime_env/bin/genosarc'
+REPOSITORY = 'lijiongzhen/GenosArc'
+TAG = 'v1.0.0-rc5'
+COMMIT = '8ccb906878e421de48930d591ff8babe66ff5455'
+WHEEL = 'genosarc-1.0.0rc5-py3-none-any.whl'
+WHEEL_SHA = 'd3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4'
+SOURCE_TAR = 'genosarc-1.0.0-rc5-source.tar'
+SOURCE_TAR_SHA = 'f607f74f780ec3e4e9793cc51fe2cb8c82e6876b72358474667e752eaf6e4610'
+MANIFEST_SHA = '56aa56941def654b5a900e50858c53f427b45c3a1abf7d8625ec6dc1b804a0c6'
+SCHEMA_SHA = '3c58c1477f4445e679479e6fd2c3c662f51e9c8ee9efdf90eef896645d6acbf1'
+MODEL_SHA = '364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0'
+DATASETS = {
+    'hg38': {
+        'path': BASE / 'data/20261024_ucsc_hg38_canonical_reconstruction/hg38_canonical_25_uppercase_60.fa',
+        'sha256': 'ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce',
+        'bytes': 3139758018, 'bases': 3088286401, 'records': 25,
+        'definition': 'UCSC hg38 canonical 25; uppercase, short chr headers, 60 columns',
+        'url': 'https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz',
+    },
+    'yao_paternal': {
+        'path': BASE / 'data/20261018_T2T_YAO_v2.0/GWHGEYB00000000.1.genome.fasta',
+        'sha256': '03ccd659da910f3202d0e986aa3603f5a4b3bc29951c9e35fc46f84d8afd9b3f',
+        'bytes': 2943678513, 'bases': 2914531173, 'records': 23,
+        'definition': 'T2T-YAO v2.0 paternal GWHGEYB00000000.1; original decompressed FASTA',
+        'url': 'https://download.cncb.ac.cn/gwh/Animals/Homo_sapiens_T2T_YAO_v2_pat_GWHGEYB00000000.1/GWHGEYB00000000.1.genome.fasta.gz',
+    },
+    'yao_maternal': {
+        'path': BASE / 'data/20261018_T2T_YAO_v2.0/GWHGEYC00000000.1.genome.fasta',
+        'sha256': '0eea3f8d6939a9be43cdaa92d49e3db17cc36d21fa1d892e177a6056eff45ea0',
+        'bytes': 3053496334, 'bases': 3023261607, 'records': 24,
+        'definition': 'T2T-YAO v2.0 maternal GWHGEYC00000000.1; original decompressed FASTA',
+        'url': 'https://download.cncb.ac.cn/gwh/Animals/Homo_sapiens_T2T_YAO_v2_mat_GWHGEYC00000000.1/GWHGEYC00000000.1.genome.fasta.gz',
+    },
+}

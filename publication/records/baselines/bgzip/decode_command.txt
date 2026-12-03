@@ -1,0 +1,1 @@
+bgzip -@ 8 -d -c <SCRATCH_PATH> > <SCRATCH_PATH>

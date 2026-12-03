@@ -1,0 +1,28 @@
+{
+  "command": [
+    "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/hg38_run01/ranks/rank000/venv/bin/genosarc",
+    "extract-region",
+    "--index",
+    "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/hg38_run01/whole_genome_coordinate_index.json",
+    "--region",
+    "chrX:26500001-27500000",
+    "--coordinates",
+    "1-based-inclusive",
+    "--model",
+    "<LOCAL_PATH>",
+    "--output",
+    "<EXPERIMENT_ROOT>/output/20261113_genosarc_rc5_region_access/run01/replicate_01/queries/q043/extracted.fa",
+    "--report",
+    "<EXPERIMENT_ROOT>/output/20261113_genosarc_rc5_region_access/run01/replicate_01/queries/q043/cli_report.json",
+    "--gpu-id",
+    "5",
+    "--dtype",
+    "bf16",
+    "--line-width",
+    "80"
+  ],
+  "physical_gpu": 5,
+  "query_id": 43,
+  "timeout_seconds": 5699,
+  "reference_passed_to_cli": false
+}

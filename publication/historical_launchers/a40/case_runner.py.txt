@@ -1,0 +1,452 @@
+"""Supervise a single-A40 batch64 smoke test and complete 1 Mb precheck."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from datetime import datetime, timezone
+import hashlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import zipfile
+
+from genosarc.archive_codec import read_archive
+from genosarc.contiguous import contiguous_wave_spans
+from genosarc.fasta_codec import read_fasta_sample
+
+
+HERE = Path(__file__).resolve().parent
+BASE = HERE.parent.parent
+CLI = HERE / "venv/bin/genosarc"
+BATCH = 64
+MODEL_SHA = "364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0"
+SMOKE = BASE / "output/20261103_genosarc_rc5_muxi_candidate_acceptance/inputs/multirecord_mixed_lf.fa"
+SETTINGS = {
+    "CUDA_VISIBLE_DEVICES": "0", "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+    "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE": "0", "ATTN_IMPLEMENTATION": "sdpa",
+    "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+    "TOKENIZERS_PARALLELISM": "false", "PYTHONUNBUFFERED": "1", "PYTHONNOUSERSITE": "1",
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(16 * 1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def save(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + f".tmp.{os.getpid()}")
+    temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="ascii")
+    temporary.replace(path)
+
+
+def query_gpu():
+    result = subprocess.run([
+        "nvidia-smi", "--query-gpu=index,uuid,name,memory.total,memory.used,utilization.gpu,temperature.gpu",
+        "--format=csv,noheader,nounits"], text=True, capture_output=True, check=True, timeout=10)
+    rows = []
+    for values in csv.reader(io.StringIO(result.stdout), skipinitialspace=True):
+        rows.append(dict(zip(("index", "uuid", "name", "total_mib", "used_mib", "utilization", "temperature"), values)))
+    require(len(rows) == 2 and [int(row["index"]) for row in rows] == [0, 1] and
+            all("A40" in row["name"] for row in rows), "expected exactly two A40 devices")
+    return rows
+
+
+def query_apps():
+    result = subprocess.run([
+        "nvidia-smi", "--query-compute-apps=pid,gpu_uuid,used_memory", "--format=csv,noheader,nounits"],
+        text=True, capture_output=True, check=True, timeout=10)
+    return [{"pid": int(row[0]), "gpu_uuid": row[1], "used_mib": row[2]}
+            for row in csv.reader(io.StringIO(result.stdout), skipinitialspace=True) if row]
+
+
+def query_target_apps():
+    target = query_gpu()[0]["uuid"]
+    return [app for app in query_apps() if app["gpu_uuid"] == target]
+
+
+def is_descendant(pid, ancestor):
+    seen = set()
+    while pid > 1 and pid not in seen:
+        if pid == ancestor:
+            return True
+        seen.add(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+    return False
+
+
+class GpuMonitor:
+    def __init__(self, path):
+        self.path = path
+        self.stop = threading.Event()
+        self.ready = threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.peaks = {0: 0, 1: 0}
+        self.errors = []
+        self.foreign = []
+        self.owned_gpu_uuids = set()
+        self.other_gpu_apps = {}
+        self.other_gpu_activity_samples = 0
+        self.samples = 0
+
+    def run(self):
+        try:
+            with self.path.open("x", encoding="ascii") as handle:
+                while not self.stop.is_set():
+                    started = time.monotonic()
+                    devices, apps = query_gpu(), query_apps()
+                    target = devices[0]["uuid"]
+                    owned = [app for app in apps if is_descendant(app["pid"], os.getpid())]
+                    self.owned_gpu_uuids.update(app["gpu_uuid"] for app in owned)
+                    foreign = [app for app in apps if app not in owned and app["gpu_uuid"] == target]
+                    other = [app for app in apps if app["gpu_uuid"] != target]
+                    self.other_gpu_activity_samples += bool(other)
+                    self.other_gpu_apps.update({(app["pid"], app["gpu_uuid"]): app for app in other})
+                    leaked = [app for app in owned if app["gpu_uuid"] != target]
+                    if leaked:
+                        self.errors.append("Owned workload appeared outside target GPU 0")
+                    self.foreign.extend(foreign)
+                    for device in devices:
+                        index = int(device["index"])
+                        self.peaks[index] = max(self.peaks[index], int(device["used_mib"]))
+                    handle.write(json.dumps({"utc": utc(), "epoch": time.time(), "gpus": devices,
+                                             "compute_apps": apps, "foreign_apps": foreign,
+                                             "owned_gpu_uuids": sorted({app["gpu_uuid"] for app in owned}),
+                                             "other_gpu_compute_apps": other}) + "\n")
+                    handle.flush()
+                    self.samples += 1
+                    self.ready.set()
+                    if foreign or leaked:
+                        self.stop.set()
+                        os.kill(os.getpid(), signal.SIGTERM)
+                        break
+                    self.stop.wait(max(0, 1 - (time.monotonic() - started)))
+        except BaseException:
+            self.errors.append(traceback.format_exc())
+            self.ready.set()
+
+    def __enter__(self):
+        self.thread.start()
+        require(self.ready.wait(25), "GPU monitor failed to start")
+        require(not self.errors, str(self.errors))
+        return self
+
+    def __exit__(self, *_):
+        self.stop.set()
+        self.thread.join(timeout=25)
+        require(not self.thread.is_alive(), "GPU monitor did not stop")
+
+    def report(self):
+        return {"interval_seconds": 1, "samples": self.samples,
+                "peak_gpu0_mib": self.peaks[0], "peak_gpu1_mib": self.peaks[1],
+                "errors": self.errors, "foreign_apps": self.foreign,
+                "foreign_app_scope": "target physical GPU 0 only",
+                "owned_gpu_uuids": sorted(self.owned_gpu_uuids),
+                "other_gpu_compute_apps": list(self.other_gpu_apps.values()),
+                "other_gpu_activity_samples": self.other_gpu_activity_samples,
+                "performance_uncontaminated": not self.foreign and not self.errors,
+                "measurement": "sampled device memory, not exact allocator peak"}
+
+
+def parse_time(path):
+    values = dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
+    require(int(values["exit_code"]) == 0, "external time reports a failed command")
+    return float(values["wall_seconds"])
+
+
+def check_workers(rows, expected_blocks):
+    require([int(row["worker_id"]) for row in rows] == [0], "one worker must report")
+    require(all(str(row["gpu_id"]) == str(row["worker_id"]) and int(row["blocks"]) > 0 and
+                int(row["predicted_bases"]) > 0 for row in rows), "worker did not perform model coding")
+    require(sum(int(row["blocks"]) for row in rows) == expected_blocks, "worker block coverage mismatch")
+
+
+def run_case(root, name, sample, Supervisor, *, smoke=False):
+    case = root / ("smoke" if smoke else "cases") / name
+    case.mkdir(parents=True, exist_ok=False)
+    supervisor = Supervisor(case, total_seconds=4000 if smoke else 16000, grace_seconds=15)
+    input_path = Path(sample["fasta_path"])
+    result = {"case": name, "sample_id": sample["sample_id"], "replicate": int(name[-2:]),
+              "roundtrip_pass": False, "started_at_utc": utc(),
+              "input_sha256": sample["fasta_sha256"], "input_bytes": input_path.stat().st_size,
+              **{key: sample.get(key) for key in ("chromosome", "start1", "end1", "sequence_bases",
+                                                 "acgt_bases", "gc_fraction", "n_fraction")}}
+    try:
+        require(sha256(input_path) == sample["fasta_sha256"], "input hash mismatch")
+        require(not query_target_apps(), "Target GPU 0 is in use before case")
+        save(case / "gpu_before.json", query_gpu())
+        frozen = subprocess.run(["sha256sum", "-c", "preparation/SHA256SUMS"], cwd=root,
+                                capture_output=True, text=True, check=True)
+        (case / "frozen_files_check.txt").write_text(frozen.stdout)
+        current_lock = subprocess.check_output([sys.executable, "-m", "pip", "freeze", "--all"], text=True)
+        require(current_lock == (root / "environment/requirements-lock.txt").read_text(), "package lock changed")
+        initial = json.loads((root / "environment/cpu_preparation_runtime.json").read_text())["model_assets_before"]
+        for relative, identity in initial.items():
+            state = (Path(sample["model_path"]) / relative).stat()
+            require(state.st_size == identity["bytes"] and state.st_mtime_ns == identity["mtime_ns"] and
+                    state.st_ctime_ns == identity["ctime_ns"], "model asset stat changed: " + relative)
+        archive, restored = case / "archive.gfarcb", case / "restored.fa"
+        runtime = ["--model", sample["model_path"], "--gpu-ids", "0", "--workers", "1",
+                   "--dtype", "bf16", "--deterministic", "--strict-deterministic"]
+        encode = [str(CLI), "compress", "--input", str(input_path), "--output", str(archive),
+                  "--per-gpu-batch", str(BATCH), "--model-provenance", str(root / "environment/model_provenance.json"),
+                  *runtime]
+        decode = [str(CLI), "decompress", "--input", str(archive), "--output", str(restored), *runtime]
+
+        def gpu_phase(phase, command):
+            beats = case / "heartbeats" / phase
+            beats.mkdir(parents=True)
+            env = dict(os.environ, GENOSARC_HEARTBEAT_DIR=str(beats))
+            timer = case / f"{phase}.time.txt"
+            with GpuMonitor(case / f"{phase}.gpu.jsonl") as monitor:
+                try:
+                    report = supervisor.run(phase, ["/usr/bin/time", "-f", "wall_seconds=%e\nexit_code=%x",
+                                            "-o", str(timer), *command], timeout=1800 if smoke else 7200,
+                                            env=env, heartbeat_dir=beats, workers=(0,),
+                                            startup_timeout=1800 if smoke else 7200,
+                                            idle_timeout=1800 if smoke else 7200)
+                finally:
+                    save(case / f"{phase}.gpu_summary.json", monitor.report())
+            metrics = monitor.report()
+            save(case / f"{phase}.gpu_summary.json", metrics)
+            require(not metrics["errors"] and metrics["samples"] > 0, "GPU monitor failed")
+            require(metrics["owned_gpu_uuids"] == [query_gpu()[0]["uuid"]], "Experiment did not use exactly GPU 0")
+            result[f"{phase}_owned_gpu_uuids"] = metrics["owned_gpu_uuids"]
+            result[f"{phase}_other_gpu_activity_samples"] = metrics["other_gpu_activity_samples"]
+            result[f"{phase}_exit_code"] = report["returncode"]
+            result[f"{phase}_wall_seconds"] = parse_time(timer)
+            for index in (0, 1):
+                result[f"{phase}_peak_gpu{index}_mib"] = metrics[f"peak_gpu{index}_mib"]
+            result[f"{phase}_performance_uncontaminated"] = metrics["performance_uncontaminated"]
+            text = (case / "logs" / f"{phase}.log").read_text()
+            require("Traceback (most recent call last)" not in text and "CUDA out of memory" not in text,
+                    "error text present in successful GPU phase")
+            require(text.count("[MODEL_LOAD] attn_implementation=sdpa") == 1 and
+                    "retrying default backend" not in text, "SDPA request not accepted by the worker")
+            observed = [int(value) for value in re.findall(
+                r"\[MGPU_(?:ENCODE|DECODE)_WAVE\].*?\bbatch=(\d+)\b", text)]
+            expected = [span[3] - span[2] for span in contiguous_wave_spans(
+                (sample["acgt_bases"] + 4095) // 4096 - 1, 1, BATCH)]
+            require(observed == expected, "observed wave sizes differ from recorded schedule")
+            result[f"{phase}_observed_wave_sizes"] = observed
+            for worker in (0,):
+                heartbeat = json.loads((beats / f"worker_{worker:03d}.json").read_text())
+                require(heartbeat["event"] == "worker_complete" and heartbeat["details"]["completed_blocks"] > 0,
+                        "worker heartbeat did not confirm completion")
+
+        gpu_phase("encode", encode)
+        inspection = supervisor.run("inspect", [CLI, "inspect-archive", archive], timeout=120)
+        metadata, stored = read_archive(archive)
+        save(case / "archive_metadata.json", metadata)
+        codec, archived_sample = metadata["codec"], metadata["sample"]
+        require(metadata["version"] == 2 and codec["workers"] == 1 and codec["wave_batch_size"] == BATCH,
+                "archive worker/profile mismatch")
+        require(codec["profile"] == "speed-v1" and codec["block_size"] == 4096 and
+                codec["anchor_len"] == 64 and codec["cdf_bits"] == 12 and
+                codec["scheduling"] == "contiguous-wave-v1" and codec["deterministic"] and
+                codec["strict_deterministic"], "archive settings mismatch")
+        require(archived_sample["input_scope"] == "full" and
+                archived_sample["original_sha256"] == sample["fasta_sha256"] and
+                archived_sample["total_sequence_chars"] == sample["sequence_bases"] and
+                archived_sample["acgt_bases"] == sample["acgt_bases"], "archive input identity mismatch")
+        block_count = int(metadata["block_count"])
+        require(block_count == (sample["acgt_bases"] + 4095) // 4096, "unexpected block count")
+        check_workers(metadata["worker_stats"], block_count)
+        structure = supervisor.run("structure", [CLI, "verify", "--archive", archive, "--structural-only"], timeout=180)
+        result["structure_exit_code"] = structure["returncode"]
+        hashes = {}
+        for blob in metadata["blobs"]:
+            observed = hashlib.sha256(stored[blob["name"]]).hexdigest()
+            require(observed == blob["stored_sha256"], "stored blob hash mismatch")
+            hashes[blob["name"]] = observed
+        save(case / "blob_sha256.json", hashes)
+        gpu_phase("decode", decode)
+        decoded = json.loads(archive.with_suffix(".gfarcb.multigpu_decode_summary.json").read_text())
+        require(decoded["acgt_roundtrip_ok"] and decoded["full_fasta_roundtrip_ok"], "RC5 roundtrip flags failed")
+        check_workers(decoded["worker_stats"], block_count)
+        compared = supervisor.run("compare", ["cmp", "--", input_path, restored], timeout=120)
+        result["cmp_exit_code"] = compared["returncode"]
+        result["restored_sha256"] = sha256(restored)
+        result["restored_bytes"] = restored.stat().st_size
+        require(result["restored_sha256"] == sha256(input_path) == sample["fasta_sha256"] and
+                result["restored_bytes"] == result["input_bytes"], "independent restored hash/size mismatch")
+        result.update({"archive_bytes": archive.stat().st_size, "archive_sha256": sha256(archive),
+                       "archive_bpb": 8 * archive.stat().st_size / sample["sequence_bases"],
+                       "block_count": block_count, "active_worker_ids": [0],
+                       "effective_max_anchored_batch": max(span[3] - span[2] for span in
+                           contiguous_wave_spans(block_count - 1, 1, BATCH)),
+                       "anchored_wave_sizes": [span[3] - span[2] for span in
+                           contiguous_wave_spans(block_count - 1, 1, BATCH)],
+                       "configured_batch": BATCH, "workers": 1,
+                       "encode_worker_stats": metadata["worker_stats"], "decode_worker_stats": decoded["worker_stats"],
+                       "attention_requested": "sdpa", "attention_request_accepted_in_worker": True,
+                       "actual_cuda_attention_kernel_instrumented": False,
+                       "roundtrip_pass": True, "error": None})
+    except BaseException:
+        result["error"] = traceback.format_exc()
+        raise
+    finally:
+        result["all_phase_process_groups_reaped"] = all(row["process_group_reaped"] for row in supervisor.reports)
+        result["phases"] = supervisor.reports
+        result["finished_at_utc"] = utc()
+        save(case / "result.json", result)
+        save(case / "gpu_after.json", {"gpus": query_gpu(), "compute_apps": query_apps()})
+    require(not query_target_apps(), "Target GPU 0 processes remain after case")
+    return result
+
+
+def summarize(root, results):
+    summary = root / "summary"
+    fields = ["case", "sample_id", "replicate", "chromosome", "start1", "end1", "sequence_bases",
+              "acgt_bases", "gc_fraction", "n_fraction", "input_bytes", "input_sha256", "archive_bytes",
+              "archive_sha256", "archive_bpb", "encode_wall_seconds", "decode_wall_seconds",
+              "encode_peak_gpu0_mib", "encode_peak_gpu1_mib", "decode_peak_gpu0_mib", "decode_peak_gpu1_mib",
+              "encode_owned_gpu_uuids", "decode_owned_gpu_uuids",
+              "encode_other_gpu_activity_samples", "decode_other_gpu_activity_samples",
+              "effective_max_anchored_batch", "configured_batch", "workers", "anchored_wave_sizes",
+              "encode_exit_code", "structure_exit_code", "decode_exit_code",
+              "cmp_exit_code", "restored_bytes", "restored_sha256", "active_worker_ids", "roundtrip_pass", "error"]
+    with (summary / "results.tsv").open("w", encoding="ascii", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, delimiter="\t", lineterminator="\n", extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(results)
+    save(summary / "results.json", results)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True)
+    args = parser.parse_args()
+    root = args.root.resolve()
+    require(Path(sys.prefix).resolve() == (HERE / "venv").resolve(), "use the frozen RC5 virtual environment")
+    for name in ("PYTHONPATH", "PYTHONHOME", "NVIDIA_TF32_OVERRIDE", "GENOSARC_HEARTBEAT_DIR"):
+        os.environ.pop(name, None)
+    os.environ.update(SETTINGS)
+    execution = root / "execution"
+    execution.mkdir(exist_ok=False)
+    (root / "summary").mkdir(exist_ok=False)
+    shutil.copy2(__file__, execution / "run_a40_experiment.py")
+    shutil.copy2(HERE.parent / "20261104_genosarc_rc5_full_genomes/supervisor.py", execution / "supervisor.py")
+    spec = importlib.util.spec_from_file_location("a40_phase_supervisor", execution / "supervisor.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    def interrupted(signum, _frame):
+        raise module.TaskInterrupted(f"signal {signum}")
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, interrupted)
+    supervisor = module.Supervisor(execution, total_seconds=20000)
+    results = []
+    status = {"started_at_utc": utc(), "complete": False, "smoke_pass": False, "precheck_passes": 0,
+              "purpose": "single-A40 batch64 precheck, not formal repetitions"}
+    try:
+        require(not query_apps(), "GPUs are already in use")
+        save(execution / "gpu_inventory.json", query_gpu())
+        save(execution / "runtime_settings.json", {"environment": SETTINGS, "workers": 1, "dtype": "bf16",
+             "per_gpu_batch": BATCH, "profile": "speed-v1", "smoke_timeout_seconds": 1800,
+             "precheck_phase_timeout_seconds": 7200, "sampling_seconds": 1,
+             "wall_clock_measurement": "GNU time, process launch through exit; includes model load",
+             "script_sha256": sha256(execution / "run_a40_experiment.py"),
+             "supervisor_sha256": sha256(execution / "supervisor.py")})
+        subprocess.run(["sha256sum", "-c", "preparation/SHA256SUMS"], cwd=root, check=True)
+        wheel = HERE / "artifacts/genosarc-1.0.0rc5+batch.1-py3-none-any.whl"
+        build = json.loads((HERE / "reports/build_identity.json").read_text())
+        require(sha256(wheel) == build["wheel_sha256"], "extension wheel hash mismatch")
+        package_root = HERE / "venv/lib/python3.10/site-packages"
+        with zipfile.ZipFile(wheel) as source:
+            checked = [name for name in source.namelist() if name.startswith("genosarc/") and not name.endswith("/")]
+            for name in checked:
+                require((package_root / name).read_bytes() == source.read(name), "installed RC5 file changed: " + name)
+        save(execution / "installed_package_audit.json", {"match": True, "files_checked": len(checked),
+             "wheel_sha256": sha256(wheel), "package_root": str(package_root)})
+        supervisor.run("pip_check", [sys.executable, "-m", "pip", "check"], timeout=120)
+        supervisor.run("runtime_check", [CLI, "check-runtime", "--expected-gpus", "1", "--require-name", "A40",
+                       "--requirements", HERE.parent / "20261106_genosarc_rc5_a40_validation/requirements-runtime.txt",
+                       "--output", execution / "runtime.json"], timeout=120)
+        manifest = json.loads((root / "preparation/input_manifest.json").read_text())
+        model = manifest["model_path"]
+        supervisor.run("model_initial_hash", [CLI, "fingerprint-model", "--model", model,
+                       "--expected", MODEL_SHA, "--output", execution / "model_initial.json"], timeout=300)
+        smoke_dir = execution / "smoke_input"
+        smoke_dir.mkdir()
+        smoke_path = smoke_dir / SMOKE.name
+        shutil.copy2(SMOKE, smoke_path)
+        smoke_path.chmod(0o444)
+        smoke = read_fasta_sample(smoke_path, None)
+        require(len(smoke["acgt"]) == 8257, "unexpected smoke sample ACGT count")
+        smoke_sample = {"sample_id": "smoke", "fasta_path": str(smoke_path), "fasta_sha256": sha256(smoke_path),
+                        "model_path": model, "sequence_bases": smoke["total_sequence_chars"], "acgt_bases": len(smoke["acgt"])}
+        save(execution / "smoke_input_manifest.json", {**smoke_sample, "source": str(SMOKE),
+             "source_sha256": sha256(SMOKE), "records": smoke["records"]})
+        run_case(root, "smoke_rep01", smoke_sample, module.Supervisor, smoke=True)
+        status["smoke_pass"] = True
+        save(root / "summary/completion_status.json", status)
+        supervisor.note("[SMOKE PASS] Single worker and independent file checks passed; starting complete 1 Mb precheck")
+        samples = {sample["sample_id"]: dict(sample, model_path=model) for sample in manifest["samples"]}
+        for case_name in manifest["precheck_run_order"]:
+            sample_id = case_name.rsplit("_rep", 1)[0]
+            try:
+                result = run_case(root, case_name, samples[sample_id], module.Supervisor)
+            except BaseException:
+                path = root / "cases" / case_name / "result.json"
+                if path.exists():
+                    results.append(json.loads(path.read_text()))
+                raise
+            results.append(result)
+            summarize(root, results)
+            status["precheck_passes"] = sum(row["roundtrip_pass"] for row in results)
+            save(root / "summary/completion_status.json", status)
+            supervisor.note(f"[PRECHECK PASS] {case_name} {status['precheck_passes']}/1 completed")
+        supervisor.run("model_final_hash", [CLI, "fingerprint-model", "--model", model,
+                       "--expected", MODEL_SHA, "--output", execution / "model_final.json"], timeout=300)
+        final_lock = subprocess.check_output([sys.executable, "-m", "pip", "freeze", "--all"], text=True)
+        require(final_lock == (root / "environment/requirements-lock.txt").read_text(), "final package lock mismatch")
+        require(not query_apps(), "GPU processes remain at end")
+        require(len(results) == 1 and all(row["roundtrip_pass"] for row in results), "precheck run count mismatch")
+        status.update({"complete": True, "model_final_match": True, "environment_unchanged": True,
+                       "performance_uncontaminated": all(row[phase + "_performance_uncontaminated"]
+                           for row in results for phase in ("encode", "decode")),
+                       "all_process_groups_reaped": all(row["all_phase_process_groups_reaped"] for row in results),
+                       "configured_batch": BATCH, "workers": 1,
+                       "single_gpu_only": all(row[phase + "_peak_gpu1_mib"] == 0
+                           for row in results for phase in ("encode", "decode"))})
+    except BaseException:
+        status["error"] = traceback.format_exc()
+        print(status["error"], file=sys.stderr, flush=True)
+    finally:
+        summarize(root, results)
+        status["finished_at_utc"] = utc()
+        save(root / "summary/completion_status.json", status)
+    print(json.dumps(status, indent=2), flush=True)
+    return 0 if status["complete"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

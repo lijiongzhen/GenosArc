@@ -1,0 +1,9 @@
+tool	recommended_version	pin	installation_or_source	reason
+gzip	1.14	GNU gzip 1.14	https://ftp.gnu.org/gnu/gzip/	Current stable GNU release; replace legacy 1.10 for the final unified run
+bgzip	1.24	HTSlib 1.24	https://www.htslib.org/download/	Current stable HTSlib release containing bgzip
+zstd	1.5.7	v1.5.7	https://github.com/facebook/zstd/releases	Current stable Zstandard release
+xz	5.8.4	v5.8.4	https://github.com/tukaani-project/xz/releases	Current stable security-fixed XZ Utils release
+MFCompress	1.01	b256f85076f8c338616b015ade82e19d058d67bd	https://github.com/cobilab/mfcompress	Official binary version remains 1.01; pin the current official source commit because the repository has no release tag
+GeCo3	1.0	6d5c4f45ee7fe785de12414f19376519121d78ba	https://github.com/cobilab/geco3	Official program version is 1.0; report the exact source commit and preserve the same binary for encode/decode
+NAF	1.3.0	v1.3.0 / Bioconda build 1.3.0-5	https://github.com/KirillKryukov/naf	Latest tagged upstream release and current Bioconda package version
+

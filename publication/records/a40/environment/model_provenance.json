@@ -1,0 +1,37 @@
+{
+  "aggregate_sha256": "364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0",
+  "expected_aggregate_sha256": "364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0",
+  "file_count": 5,
+  "files": [
+    {
+      "path": "config.json",
+      "sha256": "00489299f54387179d489e256f5ab65e7923b9e80e11986a63c329f49af7e0aa",
+      "size": 804
+    },
+    {
+      "path": "model.safetensors",
+      "sha256": "9a325f2cdf8071f2039f9a3b1073302cdd3d371b4a47722643c01cc8a54db211",
+      "size": 4984424416
+    },
+    {
+      "path": "special_tokens_map.json",
+      "sha256": "55b06e258013887ea8f25b3ee2c56216d28785c875cfa2c16b78b89abc2c0a56",
+      "size": 220
+    },
+    {
+      "path": "tokenizer.json",
+      "sha256": "fc01d967ff1a8fd89a329e9bd565abe79743ab4c063ac82ce9ec3e73199e697e",
+      "size": 2950
+    },
+    {
+      "path": "tokenizer_config.json",
+      "sha256": "d1da729e0b71e3ba18723f5d4191fb985cfd5db7f83126a7ac64ec0cd87fee91",
+      "size": 1764
+    }
+  ],
+  "match": true,
+  "model_repository": "BGI-HangzhouAI/Genos-1.2B",
+  "model_revision": "7774c6bff2af54869436ffa02ef51e944ebbb8a8",
+  "path": "<LOCAL_PATH>",
+  "total_bytes": 4984430154
+}

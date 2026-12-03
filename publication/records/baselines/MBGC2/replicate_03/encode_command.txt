@@ -1,0 +1,1 @@
+<EXPERIMENT_ROOT>/output/20261013_full_hg38_unified_compressor_benchmark/mbgc2_agc_extension/software/prefix/bin/mbgc c -m 1 -t 8 -I -i input.fa archive.mbgc 

@@ -1,0 +1,15 @@
+{
+  "complete": true,
+  "error": null,
+  "replicate": 2,
+  "wheel_sha256": "d3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4",
+  "code_commit": "8ccb906878e421de48930d591ff8babe66ff5455",
+  "started_utc": "2026-11-13T06:11:25.231520+00:00",
+  "ended_utc": "2026-11-13T11:14:16.114480+00:00",
+  "wall_seconds": 18168.919248429127,
+  "reservation_gpu_hours_8gpu": 40.37537610762028,
+  "query_worker_slot_hours": 39.51998952827157,
+  "gpu_hours_note": "Reservation and worker-slot elapsed times, not GPU utilization integrals; excludes scheduler Pending time.",
+  "phase_count": 96,
+  "all_process_groups_reaped": true
+}

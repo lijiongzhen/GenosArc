@@ -1,0 +1,1 @@
+MFCompressC -2 -p 8 -t 8 -o <SCRATCH_PATH> <SCRATCH_PATH> 

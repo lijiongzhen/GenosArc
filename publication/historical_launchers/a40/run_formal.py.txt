@@ -1,0 +1,120 @@
+"""Run exactly three frozen, sequential single-A40 encode/decode repetitions."""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import traceback
+import zipfile
+
+import case_runner as codec
+import supervisor as lifecycle
+
+
+def check_frozen(root, build):
+    subprocess.run(['sha256sum', '-c', '--quiet', 'preparation/SHA256SUMS'], cwd=root, check=True)
+    current = subprocess.check_output([sys.executable, '-m', 'pip', 'freeze', '--all'], text=True)
+    codec.require(current == (root / 'environment/requirements-lock.txt').read_text(), 'Dependency lock changed')
+    with zipfile.ZipFile(build['wheel_path']) as wheel:
+        names = [n for n in wheel.namelist() if n.startswith('genosarc/') and not n.endswith('/')]
+        for name in names:
+            codec.require((Path(sys.prefix) / 'lib/python3.10/site-packages' / name).read_bytes() == wheel.read(name),
+                          'Installed package changed: ' + name)
+    codec.require(len(names) == 29, 'Package coverage changed')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', required=True, type=Path)
+    root = parser.parse_args().root.resolve()
+    codec.require(Path(__file__).resolve() == root / 'launcher/run_formal.py', 'Run the frozen launcher copy')
+    build = json.loads((root / 'environment/build_identity.json').read_text())
+    codec.require(Path(sys.prefix).resolve() == Path(build['runtime_prefix']).resolve(), 'Use the frozen environment')
+    codec.CLI = Path(sys.prefix) / 'bin/genosarc'
+    for name in ('PYTHONPATH', 'PYTHONHOME', 'NVIDIA_TF32_OVERRIDE', 'GENOSARC_HEARTBEAT_DIR'):
+        os.environ.pop(name, None)
+    os.environ.update(codec.SETTINGS)
+    lock = (root / 'run.lock').open('a')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    execution = root / 'execution'
+    execution.mkdir(exist_ok=False)
+    (root / 'summary').mkdir(exist_ok=False)
+    supervisor = lifecycle.Supervisor(execution, total_seconds=50000)
+    def interrupted(signum, _frame):
+        raise lifecycle.TaskInterrupted(f'signal {signum}')
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, interrupted)
+    status = {'started_at_utc': codec.utc(), 'complete': False, 'formal_passes': 0, 'expected_repetitions': 3,
+              'version': build['version'], 'configured_batch': 64, 'workers': 1, 'precheck_included': False}
+    results = []
+    try:
+        check_frozen(root, build)
+        codec.require(not codec.query_target_apps(), 'Target GPU 0 compute workload already present')
+        inventory = codec.query_gpu()
+        protocol = json.loads((root / 'preparation/protocol.json').read_text())
+        codec.require(inventory[0]['uuid'] == protocol['gpu_uuid'], 'Physical GPU identity changed')
+        codec.save(execution / 'gpu_inventory.json', inventory)
+        codec.save(execution / 'runtime_settings.json', {'environment': codec.SETTINGS, 'workers': 1,
+                   'per_gpu_batch': 64, 'dtype': 'bf16', 'profile': 'speed-v1', 'repetitions': 3,
+                   'phase_timeout_seconds': 7200, 'case_timeout_seconds': 16000,
+                   'foreign_compute_scope': 'Target GPU 0; GPU 1 activity is recorded separately.',
+                   'controller_pid': os.getpid(), 'controller_script_sha256': codec.sha256(Path(__file__))})
+        supervisor.run('pip_check', [sys.executable, '-m', 'pip', 'check'], timeout=120)
+        supervisor.run('runtime_check', [codec.CLI, 'check-runtime', '--expected-gpus', '1', '--require-name', 'A40',
+                       '--requirements', root / 'environment/requirements-runtime.txt',
+                       '--output', execution / 'runtime.json'], timeout=120)
+        manifest = json.loads((root / 'preparation/input_manifest.json').read_text())
+        model = manifest['model_path']
+        supervisor.run('model_initial_hash', [codec.CLI, 'fingerprint-model', '--model', model, '--expected', codec.MODEL_SHA,
+                       '--output', execution / 'model_initial.json'], timeout=300)
+        sample = dict(manifest['samples'][0], model_path=model)
+        order = manifest['formal_run_order']
+        codec.require(order == ['high_gc_rep01', 'high_gc_rep02', 'high_gc_rep03'], 'Run order changed')
+        for case in order:
+            check_frozen(root, build)
+            status['current_case'] = case
+            codec.save(root / 'summary/completion_status.json', status)
+            try:
+                result = codec.run_case(root, case, sample, lifecycle.Supervisor)
+            except BaseException:
+                failed = root / 'cases' / case / 'result.json'
+                if failed.exists():
+                    results.append(json.loads(failed.read_text()))
+                raise
+            results.append(result)
+            codec.summarize(root, results)
+            status['formal_passes'] = sum(row['roundtrip_pass'] for row in results)
+            codec.save(root / 'summary/completion_status.json', status)
+            supervisor.note(f'[FORMAL PASS] {case}: {status["formal_passes"]}/3 completed')
+        supervisor.run('model_final_hash', [codec.CLI, 'fingerprint-model', '--model', model, '--expected', codec.MODEL_SHA,
+                       '--output', execution / 'model_final.json'], timeout=300)
+        check_frozen(root, build)
+        codec.require(not codec.query_target_apps(), 'Target GPU 0 processes remain at end')
+        codec.require(len(results) == 3 and all(row['roundtrip_pass'] for row in results), 'Three complete cases required')
+        codec.require(all(row[phase + '_performance_uncontaminated'] for row in results for phase in ('encode', 'decode')),
+                      'Foreign GPU workload invalidated performance measurements')
+        codec.require(all(row[phase + '_owned_gpu_uuids'] == [protocol['gpu_uuid']]
+                          for row in results for phase in ('encode', 'decode')), 'Owned GPU identity mismatch')
+        status.update({'complete': True, 'model_final_match': True, 'environment_unchanged': True,
+                       'all_process_groups_reaped': all(row['all_phase_process_groups_reaped'] for row in results),
+                       'performance_uncontaminated': True, 'performance_scope': 'target GPU 0', 'single_gpu_only': True})
+    except BaseException:
+        status['error'] = traceback.format_exc()
+        print(status['error'], file=sys.stderr, flush=True)
+    finally:
+        codec.summarize(root, results)
+        status['finished_at_utc'] = codec.utc()
+        codec.save(root / 'summary/completion_status.json', status)
+    if status['complete']:
+        from finalize_formal import finalize
+        finalize(root)
+    print(json.dumps(status, indent=2), flush=True)
+    return 0 if status['complete'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

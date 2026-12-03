@@ -1,0 +1,25 @@
+{
+  "access_amplification": 1310.72,
+  "access_units": 1,
+  "decoded_reference_bases": 1310720,
+  "elapsed_sec": 1505.7711556879804,
+  "end0": 37787431,
+  "operation": "extract-region",
+  "output": "<EXPERIMENT_ROOT>/output/20261113_genosarc_rc5_region_access/run01/replicate_01/queries/q001/extracted.fa",
+  "region_1based_inclusive": "chr3:37786432-37787431",
+  "requested_bases": 1000,
+  "sequence_sha256": "f5e5b8398ebcb7bced86ad2fd16dcf2681ba5476b1b26541a32cdaf6d7e154e0",
+  "start0": 37786431,
+  "status": "ok",
+  "units": [
+    {
+      "blocks": 320,
+      "chunk_id": 20,
+      "decode_elapsed_sec": 1505.4252040651627,
+      "decoded_acgt_bases": 1310720,
+      "decoded_reference_bases": 1310720,
+      "global_unit_id": 477,
+      "kind": "anchored-wave"
+    }
+  ]
+}

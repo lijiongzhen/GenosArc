@@ -1,0 +1,1 @@
+unnaf --fasta --line-length 60 <SCRATCH_PATH> -o <SCRATCH_PATH> 

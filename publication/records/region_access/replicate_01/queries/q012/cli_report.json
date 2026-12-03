@@ -1,0 +1,25 @@
+{
+  "access_amplification": 50.14096,
+  "access_units": 1,
+  "decoded_reference_bases": 5014096,
+  "elapsed_sec": 132.98372524417937,
+  "end0": 957432,
+  "operation": "extract-region",
+  "output": "<EXPERIMENT_ROOT>/output/20261113_genosarc_rc5_region_access/run01/replicate_01/queries/q012/extracted.fa",
+  "region_1based_inclusive": "chr21:857433-957432",
+  "requested_bases": 100000,
+  "sequence_sha256": "ac590346e57a320f0bbec2e1305f074ef67188f4df6461c784f5e07f21e048d5",
+  "start0": 857432,
+  "status": "ok",
+  "units": [
+    {
+      "blocks": 1,
+      "chunk_id": 113,
+      "decode_elapsed_sec": 130.8592455140315,
+      "decoded_acgt_bases": 4096,
+      "decoded_reference_bases": 5014096,
+      "global_unit_id": 2545,
+      "kind": "serial-prologue"
+    }
+  ]
+}

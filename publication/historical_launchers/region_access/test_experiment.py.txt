@@ -1,0 +1,163 @@
+"""CPU-only checks for coordinate truth, CLI verification and bounded cancellation."""
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+from common import (HG38, LEGACY, WHEEL_SHA, build_queries, overlapping_units,
+                    read_json, reference_interval, verify_query)
+from run_experiment import check_host, run_worker
+from summarize import summarize
+from supervisor import PhaseFailure, Supervisor, atomic_json
+
+
+class ExperimentTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def fixture(self, region='chrTest:1-4', query_id=0):
+        query = {'query_id': query_id, 'category': '1kb', 'contig': 'chrTest',
+                 'start0': 0, 'end0': 4, 'requested_bases': 4, 'region_1based': region,
+                 'reference': f'q{query_id}.seq',
+                 'expected_sequence_sha256': hashlib.sha256(b'ACGT').hexdigest(),
+                 'expected_access_units': 1, 'expected_decoded_reference_bases': 8,
+                 'expected_access_amplification': 2, 'expected_unit_ids': [7],
+                 'expected_unit_blocks': [2], 'expected_unit_kinds': ['anchored-wave'],
+                 'estimated_seconds': 1, 'timeout_seconds': 5}
+        reference = self.root/query['reference']
+        reference.write_bytes(b'ACGT')
+        output = self.root/f'extracted{query_id}.fa'
+        output.write_bytes(b'>'+region.encode()+b'\nAC\nGT\n')
+        report = {'status': 'ok', 'operation': 'extract-region',
+                  'region_1based_inclusive': region, 'start0': 0, 'end0': 4,
+                  'requested_bases': 4, 'sequence_sha256': query['expected_sequence_sha256'],
+                  'access_units': 1, 'decoded_reference_bases': 8, 'access_amplification': 2,
+                  'elapsed_sec': 1.5,
+                  'units': [{'global_unit_id': 7, 'blocks': 2, 'kind': 'anchored-wave',
+                             'decode_elapsed_sec': 1}]}
+        report_path = self.root/f'report{query_id}.json'
+        atomic_json(report_path, report)
+        return query, output, report_path, reference
+
+    def test_reference_checkpoint_can_start_inside_line(self):
+        fasta = self.root/'source.fa'
+        raw = b'>chrTest complex title\r\nACGTNN\r\nacgTRY\n>empty\n>next\nNN\n'
+        fasta.write_bytes(raw)
+        record = {'length': 12, 'checkpoints': [[0, raw.index(b'ACGT')],
+                                              [3, raw.index(b'ACGT')+3]]}
+        self.assertEqual(reference_interval(fasta, record, 4, 11), b'NNacgTR')
+        self.assertEqual(reference_interval(fasta, record, 0, 12), b'ACGTNNacgTRY')
+        with self.assertRaises(ValueError):
+            reference_interval(fasta, record, 0, 13)
+
+    def test_frozen_coordinates_and_balanced_plan(self):
+        old = read_json(LEGACY/'input/region_queries.json')
+        index = read_json(HG38/'whole_genome_coordinate_index.json')
+        queries, loads = build_queries(old, index)
+        self.assertEqual(len(queries), 45)
+        self.assertEqual({q['assigned_gpu'] for q in queries}, set(range(8)))
+        for original, query in zip(old['queries'], queries):
+            self.assertEqual(query['region_1based'], original['region_1based'])
+            self.assertEqual(query['requested_bases'], query['end0']-query['start0'])
+            self.assertGreaterEqual(query['timeout_seconds'], query['estimated_seconds'])
+        self.assertEqual((queries, loads), build_queries(old, index))
+
+    def test_coordinate_gap_is_rejected(self):
+        index = {'entries': [{'contig': 'chr1', 'reference_start0': 0, 'reference_end0': 3},
+                             {'contig': 'chr1', 'reference_start0': 4, 'reference_end0': 8}]}
+        with self.assertRaisesRegex(ValueError, 'overlap/gap'):
+            overlapping_units(index, {'contig': 'chr1', 'start0': 0, 'end0': 8, 'query_id': 0})
+
+    def test_exact_sequence_and_report_are_required(self):
+        query, output, report_path, reference = self.fixture()
+        self.assertTrue(verify_query(query, output, report_path, reference)['exact'])
+        for field, wrong in [('start0', 1), ('status', 'failed'), ('access_units', 2)]:
+            report = read_json(report_path)
+            before = report[field]
+            report[field] = wrong
+            atomic_json(report_path, report)
+            with self.assertRaises(ValueError):
+                verify_query(query, output, report_path, reference)
+            report[field] = before
+            atomic_json(report_path, report)
+        output.write_bytes(b'>chrTest:1-4\nAGGT\n')
+        with self.assertRaisesRegex(ValueError, 'first_mismatch_offset0=1'):
+            verify_query(query, output, report_path, reference)
+
+    def test_excluded_host_stops_before_cli(self):
+        with patch.dict(os.environ, {'EXCLUDED_HOSTS': '<HOST>'}), \
+             patch('run_experiment.socket.gethostname', return_value='<HOST>'):
+            with self.assertRaisesRegex(RuntimeError, 'excluded_host'):
+                check_host(self.root, 'worker-23')
+        self.assertFalse(read_json(self.root/'host_check.json')['admitted'])
+
+    def test_timeout_reaps_process_group(self):
+        supervisor = Supervisor(self.root, total_seconds=5, grace_seconds=0.1, poll_seconds=0.02)
+        with self.assertRaises(PhaseFailure) as caught:
+            supervisor.run('stuck_cli', [sys.executable, '-c', 'import time; time.sleep(30)'], timeout=0.1)
+        self.assertEqual(caught.exception.report['reason'], 'phase_timeout')
+        self.assertTrue(caught.exception.report['process_group_reaped'])
+
+    def test_bad_query_cancels_other_gpu_process(self):
+        first, _, _, _ = self.fixture(query_id=0)
+        second, _, _, _ = self.fixture(region='chrTest:5-8', query_id=1)
+        cli = self.root/'fake_genosarc'
+        cli.write_text('#!'+sys.executable+'\n'+
+                       'import json,pathlib,sys,time\n'+
+                       'a=sys.argv; region=a[a.index("--region")+1]\n'+
+                       'if region.endswith("5-8"): time.sleep(30)\n'+
+                       'else:\n time.sleep(0.3)\n'+
+                       ' pathlib.Path(a[a.index("--output")+1]).write_text(">"+region+"\\nAAAA\\n")\n'+
+                       ' pathlib.Path(a[a.index("--report")+1]).write_text("{}")\n')
+        cli.chmod(0o755)
+        run = self.root/'run'
+        run.mkdir()
+        started = time.monotonic()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(run_worker, n, [query], cli, self.root, run,
+                                   time.monotonic()+10) for n, query in enumerate((first, second))]
+            for future in futures:
+                with self.assertRaises((ValueError, PhaseFailure, RuntimeError)):
+                    future.result()
+        self.assertLess(time.monotonic()-started, 5)
+        self.assertTrue((run/'abort_requested.txt').exists())
+        for gpu in (0, 1):
+            self.assertTrue(read_json(run/f'workers/gpu{gpu}/finished.json')['all_process_groups_reaped'])
+
+    def test_summary_demands_three_hosts_and_matching_launcher(self):
+        roots = []
+        for replicate in (1, 2, 3):
+            root = self.root/f'replicate_{replicate}'
+            roots.append(root)
+            atomic_json(root/'provenance.json', {'wheel_sha256': WHEEL_SHA,
+                        'plan_sha256': 'same', 'launcher_files': {'run_experiment.py': 'same'},
+                        'replicate': replicate, 'host': f'host{replicate}'})
+            atomic_json(root/'region_queries.json', {'queries': [{'query_id': n} for n in range(45)]})
+            atomic_json(root/'completion_status.json', {'complete': True, 'wall_seconds': 10,
+                        'reservation_gpu_hours_8gpu': 10*8/3600, 'query_worker_slot_hours': 0.02})
+            for n in range(45):
+                row = {'query_id': n, 'category': '1kb', 'complete': True, 'exact': True,
+                       'process_group_reaped': True, 'cli_process_wall_seconds': 2,
+                       'cli_internal_elapsed_sec': 1.5, 'wave_decode_elapsed_sec': 1,
+                       'access_amplification': 2}
+                atomic_json(root/f'queries/q{n:03d}/result.json', row)
+        report = summarize(roots, self.root/'summary', require_three=True)
+        self.assertEqual(report['queries'], 135)
+        self.assertEqual(report['distinct_regions'], 45)
+        provenance = read_json(roots[2]/'provenance.json')
+        provenance['host'] = 'host1'
+        atomic_json(roots[2]/'provenance.json', provenance)
+        with self.assertRaisesRegex(ValueError, 'distinct physical hosts'):
+            summarize(roots, self.root/'invalid', require_three=True)
+
+
+if __name__ == '__main__':
+    unittest.main()

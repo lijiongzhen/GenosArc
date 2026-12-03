@@ -1,0 +1,15 @@
+{
+  "format": "genosarc-source-assembly-v1",
+  "complete": true,
+  "output": "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/hg38_run01/whole_genome_restored.fa",
+  "source_input_used_for_reconstruction": false,
+  "source_bytes": 3139758018,
+  "source_sha256": "ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce",
+  "restored_bytes": 3139758018,
+  "restored_sha256": "ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce",
+  "records": 25,
+  "chunks": 127,
+  "reference_bytes_equal": true,
+  "layout_metadata_sha256": "bafa25dcee053360b1ff7efcf196a327709ad7e67e9e7610b8ce0dfce15d80a6",
+  "layout_events_sha256": "11f20848ebd9ff7f2fbee652243d9e8abe5607887d3fbc0532492ccef6950d65"
+}

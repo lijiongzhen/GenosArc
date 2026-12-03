@@ -53,5 +53,8 @@ assembly phase has a default 1,800-second hard limit, configurable through
 `ASSEMBLY_TIMEOUT_SECONDS`. Final aggregation requires this full-source gate.
 Archive-only bytes are reported separately from bundle bytes, which also
 include required layout assets and the compressed global coordinate index.
-See [the layout specification](../../docs/SOURCE_LAYOUT_SPEC.md). This path
-has CPU simulation coverage; actual rc5 distributed GPU validation is pending.
+See [the layout specification](../../docs/SOURCE_LAYOUT_SPEC.md). Completed rc5
+whole-genome experiments and original site-specific orchestration are now
+documented in the [publication evidence](../../publication/README.md). This
+generic launcher is a portable entry point; recorded cluster timing comes
+from the original orchestration, not a new run of this generic launcher.

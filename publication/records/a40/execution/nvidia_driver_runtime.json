@@ -1,0 +1,20 @@
+{
+  "gpus": [
+    {
+      "compute_capability": "8.6",
+      "driver_version": "580.173.02",
+      "index": "0",
+      "name": "NVIDIA A40",
+      "uuid": "<REDACTED_IDENTIFIER>"
+    },
+    {
+      "compute_capability": "8.6",
+      "driver_version": "580.173.02",
+      "index": "1",
+      "name": "NVIDIA A40",
+      "uuid": "<REDACTED_IDENTIFIER>"
+    }
+  ],
+  "recorded_at_utc": "2026-11-08T11:54:51.756101+00:00",
+  "recorded_during": "formal repetition 1 encoding"
+}

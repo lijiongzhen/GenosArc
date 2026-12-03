@@ -1,0 +1,171 @@
+"""Publication experiment helpers; model decoding is delegated to the installed CLI."""
+from bisect import bisect_right
+import hashlib
+import json
+import math
+from pathlib import Path
+
+BASE = Path('<EXPERIMENT_ROOT>')
+OUTPUT = BASE/'output/20261113_genosarc_rc5_region_access'
+HG38 = BASE/'output/20261104_genosarc_rc5_full_genomes/hg38_run01'
+PREPARATION = OUTPUT/'preparation'
+RELEASE = HG38.parent/'preparation/release'
+CLI = HG38/'ranks/rank000/venv/bin/genosarc'
+REQUIREMENTS = HG38.parent/'preparation/source/environments/muxi-c550-rc5-requirements.txt'
+SOURCE = BASE/'data/20261024_ucsc_hg38_canonical_reconstruction/hg38_canonical_25_uppercase_60.fa'
+LEGACY = BASE/'output/20261021_genosarc_final_experiments/region_access_matrix'
+MODEL = Path('<LOCAL_PATH>')
+WHEEL = RELEASE/'genosarc-1.0.0rc5-py3-none-any.whl'
+WHEEL_SHA = 'd3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4'
+COMMIT = '8ccb906878e421de48930d591ff8babe66ff5455'
+MODEL_SHA = '364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0'
+SOURCE_SHA = 'ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce'
+INDEX_SHA = '1faa933e4ecfe1d9ab41b878004807e97c0b9a9142e4cb8981d09a3f224d96b4'
+SOURCE_INDEX_SHA = 'e71e4d945afc018ea2742dba29a96fcb026f741d115f088554f7bb93c4a0dcfa'
+QUERY_SHA = 'e4e7cf7dde257577eca7dd5ce03d6fa56e081dcb7ab19b943d3472646ddbe2b1'
+SCHEMA_SHA = '3c58c1477f4445e679479e6fd2c3c662f51e9c8ee9efdf90eef896645d6acbf1'
+REQUIREMENTS_SHA = '11386fed0e9f204a11e7db22d28070b053ba9866ef1a3793f03d665436ba031e'
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text())
+
+
+def digest(path):
+    value = hashlib.sha256()
+    with Path(path).open('rb') as handle:
+        for part in iter(lambda: handle.read(16*1024*1024), b''):
+            value.update(part)
+    return value.hexdigest()
+
+
+def require_hash(path, expected):
+    if digest(path) != expected:
+        raise ValueError(f'fingerprint mismatch: {path}')
+
+
+def reference_interval(path, record, start, end):
+    if not 0 <= start < end <= record['length']:
+        raise ValueError('reference interval is outside the record')
+    checkpoints = record['checkpoints']
+    point = bisect_right([p[0] for p in checkpoints], start)-1
+    if point < 0:
+        raise ValueError('source index has no preceding checkpoint')
+    cursor, byte_offset = checkpoints[point]
+    pieces = []
+    with Path(path).open('rb') as handle:
+        handle.seek(byte_offset)
+        while cursor < end:
+            raw = handle.readline()
+            if not raw or raw.startswith(b'>'):
+                raise ValueError('source record ended before requested interval')
+            sequence = raw.rstrip(b'\r\n')
+            left, right = max(start, cursor), min(end, cursor+len(sequence))
+            if left < right:
+                pieces.append(sequence[left-cursor:right-cursor])
+            cursor += len(sequence)
+    result = b''.join(pieces)
+    if len(result) != end-start:
+        raise ValueError('reference length mismatch')
+    return result
+
+
+def overlapping_units(index, query):
+    units = sorted((u for u in index['entries'] if u['contig'] == query['contig']
+                    and u['reference_start0'] < query['end0']
+                    and u['reference_end0'] > query['start0']),
+                   key=lambda u: u['reference_start0'])
+    cursor = query['start0']
+    for unit in units:
+        left, right = max(cursor, unit['reference_start0']), min(query['end0'], unit['reference_end0'])
+        if max(query['start0'], unit['reference_start0']) != cursor or right <= left:
+            raise ValueError(f'index overlap/gap for query {query["query_id"]}')
+        cursor = right
+    if cursor != query['end0']:
+        raise ValueError(f'index incomplete for query {query["query_id"]}')
+    return units
+
+
+def estimated_query_seconds(units):
+    seconds = 90.0
+    for unit in units:
+        if unit['kind'] == 'side-only':
+            continue
+        if unit['kind'] == 'serial-prologue':
+            seconds += 140
+        elif unit['kind'] == 'anchored-wave':
+            count = unit['block_count']
+            seconds += max(240, 880*count/160) if count <= 160 else 880+(count-160)*(1505-880)/160
+        else:
+            raise ValueError(f'unknown access-unit kind: {unit["kind"]}')
+    return seconds
+
+
+def build_queries(legacy, index):
+    queries = []
+    for original in legacy['queries']:
+        query = {k: original[k] for k in ('query_id', 'category', 'contig', 'start0', 'end0',
+                                         'requested_bases', 'region_1based')}
+        units = overlapping_units(index, query)
+        query.update({'expected_unit_ids': [u['global_unit_id'] for u in units],
+                      'expected_unit_blocks': [u['block_count'] for u in units],
+                      'expected_unit_kinds': [u['kind'] for u in units],
+                      'expected_access_units': len(units),
+                      'expected_decoded_reference_bases': sum(u['reference_end0']-u['reference_start0'] for u in units),
+                      'estimated_seconds': estimated_query_seconds(units)})
+        query['expected_access_amplification'] = query['expected_decoded_reference_bases']/query['requested_bases']
+        query['timeout_seconds'] = max(3600, math.ceil(1.8*query['estimated_seconds']+900))
+        queries.append(query)
+    loads = [0.0]*8
+    for query in sorted(queries, key=lambda q: (-q['estimated_seconds'], q['query_id'])):
+        worker = min(range(8), key=lambda n: (loads[n], n))
+        query['assigned_gpu'] = worker
+        loads[worker] += query['estimated_seconds']
+    return queries, loads
+
+
+def read_output_fasta(path, expected_header):
+    lines = Path(path).read_bytes().splitlines()
+    if not lines or lines[0] != b'>'+expected_header.encode():
+        raise ValueError('extracted FASTA header mismatch')
+    if any(line.startswith(b'>') for line in lines[1:]):
+        raise ValueError('extracted FASTA contains multiple records')
+    return b''.join(lines[1:])
+
+
+def verify_query(query, output, report_path, reference):
+    report = read_json(report_path)
+    expected = Path(reference).read_bytes()
+    expected_sha = hashlib.sha256(expected).hexdigest()
+    if expected_sha != query['expected_sequence_sha256'] or len(expected) != query['requested_bases']:
+        raise ValueError('reference fixture fingerprint mismatch')
+    actual = read_output_fasta(output, query['region_1based'])
+    if actual != expected:
+        first = next((n for n, (a, b) in enumerate(zip(actual, expected)) if a != b), min(len(actual), len(expected)))
+        raise ValueError(f'extracted sequence mismatch; first_mismatch_offset0={first}; '
+                         f'expected_bases={len(expected)} actual_bases={len(actual)}')
+    checks = {'status': 'ok', 'operation': 'extract-region',
+              'region_1based_inclusive': query['region_1based'],
+              'start0': query['start0'], 'end0': query['end0'],
+              'requested_bases': query['requested_bases'], 'sequence_sha256': expected_sha,
+              'access_units': query['expected_access_units'],
+              'decoded_reference_bases': query['expected_decoded_reference_bases']}
+    for key, expected_value in checks.items():
+        if report.get(key) != expected_value:
+            raise ValueError(f'CLI report disagrees with independent plan: {key}')
+    units = report.get('units', [])
+    for key, values in (('global_unit_id', query['expected_unit_ids']),
+                        ('blocks', query['expected_unit_blocks']),
+                        ('kind', query['expected_unit_kinds'])):
+        if [u[key] for u in units] != values:
+            raise ValueError(f'CLI access-unit {key} mismatch')
+    if not math.isclose(report['access_amplification'], query['expected_access_amplification']):
+        raise ValueError('access amplification mismatch')
+    times = [report['elapsed_sec'], *(u['decode_elapsed_sec'] for u in units)]
+    if not all(math.isfinite(t) and t >= 0 for t in times):
+        raise ValueError('invalid CLI timing')
+    return {'exact': True, 'sequence_sha256': expected_sha, 'output_fasta_sha256': digest(output),
+            'access_units': len(units), 'decoded_reference_bases': report['decoded_reference_bases'],
+            'access_amplification': report['access_amplification'],
+            'cli_internal_elapsed_sec': report['elapsed_sec'],
+            'wave_decode_elapsed_sec': sum(u['decode_elapsed_sec'] for u in units)}

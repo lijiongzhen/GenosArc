@@ -1,0 +1,42 @@
+{
+  "formal_run_order": [
+    "high_gc_rep01",
+    "high_gc_rep02",
+    "high_gc_rep03"
+  ],
+  "model_path": "<LOCAL_PATH>",
+  "samples": [
+    {
+      "a_bases": 263366,
+      "acgt_bases": 1000000,
+      "acgt_fraction": 1.0,
+      "c_bases": 233473,
+      "chromosome": "chr15",
+      "chromosome_number": 15,
+      "eligible": true,
+      "end0": 76000000,
+      "end1": 76000000,
+      "fasta_bytes": 1016692,
+      "fasta_path": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/preparation/inputs/high_gc.fa",
+      "fasta_relative_path": "preparation/inputs/high_gc.fa",
+      "fasta_sha256": "68c161530509105fccb63a745bbc46284db056a39847de98e87bdd1f96d48db5",
+      "g_bases": 238141,
+      "gc_fraction": 0.471614,
+      "header": ">chr15:75000001-76000000",
+      "independent_source_check": true,
+      "n_bases": 0,
+      "n_fraction": 0.0,
+      "other_bases": 0,
+      "sample_id": "high_gc",
+      "scan_sequence_sha256": "96b6098b5a726668af33f9951c8c61cc831127d4b209ed64b0ac83d1ad71be80",
+      "sequence_bases": 1000000,
+      "sequence_sha256": "96b6098b5a726668af33f9951c8c61cc831127d4b209ed64b0ac83d1ad71be80",
+      "source_assembly": "hg38",
+      "source_frozen_input": "<EXPERIMENT_ROOT>/output/20261106_genosarc_rc5_a40_validation/run01/preparation/inputs/high_gc.fa",
+      "source_precheck_input": "<EXPERIMENT_ROOT>/output/20261107_genosarc_rc5_a40_batch64_precheck/run01/preparation/inputs/high_gc.fa",
+      "start0": 75000000,
+      "start1": 75000001,
+      "t_bases": 265020
+    }
+  ]
+}

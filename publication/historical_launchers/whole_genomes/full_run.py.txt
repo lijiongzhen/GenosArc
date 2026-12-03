@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""External experiment scheduler. Production work is performed by installed CLI."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+from config import (COMMIT, DATASETS, MANIFEST_SHA, MODEL, MODEL_SHA, OUTPUT,
+                    PREPARATION, SCHEMA_SHA, WHEEL, WHEEL_SHA, WHEELHOUSE)
+from prepare_inputs import digest
+from supervisor import Supervisor, TaskInterrupted, atomic_json
+
+
+def detect_rank(env):
+    for name in ('RANK', 'THIS_NODE_RANK', 'NODE_RANK', 'GROUP_RANK', 'VC_TASK_INDEX',
+                 'VC_WORKER_ID', 'OMPI_COMM_WORLD_RANK', 'SLURM_NODEID'):
+        value = env.get(name, '')
+        if value.isdecimal():
+            rank = int(value)
+            break
+    else:
+        import re
+        pod = env.get('POD_NAME') or env.get('HOSTNAME', '')
+        if re.search(r'-master-0$', pod):
+            rank = 0
+        elif match := re.search(r'-worker-(\d+)$', pod):
+            rank = int(match[1]) + 1
+        else:
+            raise ValueError('rank is unknown: provide NODE_RANK=0..59; physical hostnames are not ranks')
+    if not 0 <= rank < 60:
+        raise ValueError(f'invalid rank {rank}; allocate 60 pods total, each with 8 GPUs')
+    if env.get('WORLD_SIZE', '').isdecimal() and int(env['WORLD_SIZE']) != 60:
+        raise ValueError('WORLD_SIZE must be 60')
+    return rank
+
+
+def active_workers(fasta):
+    with Path(fasta).open('rb') as handle:
+        acgt = sum(sum(line.upper().count(bytes([base])) for base in b'ACGT')
+                   for line in handle if not line.startswith(b'>'))
+    blocks = (acgt + 4095) // 4096
+    return tuple(range(min(8, max(blocks - 1, 1)))) if blocks else ()
+
+
+def request_abort(root, rank, reason):
+    try:
+        with (root / 'abort_requested.txt').open('x') as handle:
+            handle.write(f'rank={rank}\nreason={reason}\n')
+    except FileExistsError:
+        pass
+
+
+class RankMonitor:
+    def __init__(self, root, local, rank, label, interval=5, missing=1200, stale=180):
+        self.root, self.local, self.rank, self.label = root, local, rank, label
+        self.interval, self.missing, self.stale = interval, missing, stale
+        self.started = time.monotonic()
+        self.stop = threading.Event()
+        self.stage = 'starting'
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def run(self):
+        seen, changed = {}, {}
+        sequence = 0
+        while not self.stop.is_set():
+            try:
+                sequence += 1
+                active = getattr(getattr(self, 'supervisor', None), 'active_phase', None)
+                atomic_json(self.local / 'pulse.json', {'rank': self.rank, 'pod': self.label,
+                            'host': socket.gethostname(), 'sequence': sequence, 'stage': active or self.stage})
+                now = time.monotonic()
+                for rank in range(60):
+                    if rank == self.rank:
+                        continue
+                    peer = self.root / 'ranks' / f'rank{rank:03d}'
+                    try:
+                        finished = json.loads((peer / 'finished.json').read_text())
+                    except (OSError, ValueError):
+                        finished = None
+                    if finished is not None:
+                        if not finished.get('success'):
+                            request_abort(self.root, self.rank, f'peer_rank_{rank}_failed')
+                        continue
+                    try:
+                        content = (peer / 'pulse.json').read_bytes()
+                    except OSError:
+                        content = None
+                    if content and content != seen.get(rank):
+                        seen[rank], changed[rank] = content, now
+                    if rank not in changed and now - self.started > self.missing:
+                        request_abort(self.root, self.rank, f'peer_rank_{rank}_never_started')
+                    elif rank in changed and now - changed[rank] > self.stale:
+                        request_abort(self.root, self.rank, f'peer_rank_{rank}_heartbeat_lost')
+            except BaseException as exc:
+                request_abort(self.root, self.rank, f'rank_monitor_failed:{type(exc).__name__}')
+                return
+            self.stop.wait(self.interval)
+
+
+def wait_for(predicate, supervisor, root, monitor, stage, timeout):
+    monitor.stage = stage
+    started, last_note = time.monotonic(), 0
+    while not predicate():
+        now = time.monotonic()
+        if (root / 'abort_requested.txt').exists():
+            raise RuntimeError('global abort while waiting for ' + stage)
+        if now >= supervisor.deadline or now - started >= timeout:
+            raise TimeoutError(stage)
+        if now - last_note >= 60:
+            supervisor.note(f'[WAIT] {stage} elapsed={now-started:.0f}s')
+            last_note = now
+        time.sleep(2)
+
+
+def excluded_host_policy(value):
+    return tuple(sorted({host.lower().rstrip('.') for host in value.replace(',', ' ').split()}))
+
+
+def host_admission(root, local, rank, label, supervisor, monitor, *, excluded_hosts,
+                   timeout=300, ranks=60):
+    host = socket.gethostname().lower().rstrip('.')
+    policy = list(excluded_hosts)
+    matched = next((name for name in policy if name == host or
+                    ('.' not in name and name == host.split('.')[0]) or
+                    ('.' not in host and host == name.split('.')[0])), None)
+    report = {'format': 'genosarc-node-admission-v1', 'rank': rank, 'pod': label,
+              'host': host, 'excluded_hosts': policy, 'admitted': matched is None,
+              'matched_exclusion': matched}
+    atomic_json(local/'node_admission.json', report)
+    supervisor.note(f'[HOST CHECK] rank={rank} host={host} admitted={report["admitted"]} '
+                    f'excluded_hosts={policy}')
+    if matched is not None:
+        reason = f'excluded_host:{host}:pod={label}'
+        request_abort(root, rank, reason)
+        raise RuntimeError(reason)
+
+    # Admit the complete allocation before any rank installs or touches a GPU.
+    paths = [root/'ranks'/f'rank{peer:03d}'/'node_admission.json' for peer in range(ranks)]
+    wait_for(lambda: all(path.exists() for path in paths), supervisor, root, monitor,
+             'all_node_host_checks', timeout)
+    reports = [json.loads(path.read_text()) for path in paths]
+    for peer, item in enumerate(reports):
+        if (item.get('format') != report['format'] or item.get('rank') != peer or
+                not item.get('admitted') or item.get('excluded_hosts') != policy):
+            reason = f'node_admission_rejected_or_policy_mismatch:rank={peer}'
+            request_abort(root, rank, reason)
+            raise RuntimeError(reason)
+    if (root/'abort_requested.txt').exists():
+        raise RuntimeError('global abort after node host checks')
+    if rank == 0:
+        atomic_json(root/'node_admission_summary.json', {'complete': True,
+                    'excluded_hosts': policy, 'ranks': reports})
+    supervisor.note(f'[HOST ADMISSION PASS] all {ranks} ranks accepted; starting runtime setup')
+
+
+def run_chunk(row, cli, root, local, supervisor, monitor):
+    number = row['chunk_id']
+    prefix = f'chunk{number:05d}'
+    case = root / row['case_dir']
+    case.mkdir(parents=True, exist_ok=False)
+    fasta = root / row['chunk_fasta']
+    archive, decoded = case / 'sample.gfarcb', case / 'decoded.fa'
+    supervisor.run(prefix + '_slice', [cli, 'slice-fasta', '--plan', root/'chunk_manifest.json',
+                    '--chunk-id', str(number), '--output', fasta], timeout=600)
+    workers = active_workers(fasta)
+    runtime = ['--model', MODEL, '--gpu-ids', '0,1,2,3,4,5,6,7', '--dtype', 'bf16',
+               '--deterministic', '--strict-deterministic']
+    for phase in ('compress', 'decompress'):
+        monitor.stage = prefix + '_' + phase
+        beats = local / 'heartbeats' / (prefix + '_' + phase)
+        beats.mkdir(parents=True)
+        env = dict(os.environ, GENOSARC_HEARTBEAT_DIR=str(beats))
+        if phase == 'compress':
+            command = [cli, phase, '--input', fasta, '--output', archive, '--workers', '8',
+                       '--per-gpu-batch', '320', '--model-provenance', root/'model_provenance.json', *runtime]
+        else:
+            command = [cli, phase, '--archive', archive, '--output', decoded, *runtime]
+        supervisor.run(prefix + '_' + phase, command, timeout=7200, env=env,
+                       heartbeat_dir=beats, workers=workers, startup_timeout=2400, idle_timeout=2400)
+    supervisor.run(prefix + '_compare', ['cmp', '--', fasta, decoded], timeout=120)
+    supervisor.run(prefix + '_verify', [cli, 'verify', '--archive', archive, '--structural-only'], timeout=300)
+    supervisor.run(prefix + '_index', [cli, 'build-chunk-index', '--archive', archive,
+                    '--chunk-fasta', fasta, '--contig', row['contig'], '--chunk-start0', str(row['start0']),
+                    '--chunk-end0', str(row['end0']), '--out-dir', case], timeout=300)
+    (case / 'case_status.txt').write_text(f'status=0\nroundtrip_ok=true\nchunk_id={number}\nreason=ok\n')
+
+
+def account(root, elapsed):
+    ranks = [json.loads(p.read_text()) for p in sorted((root/'ranks').glob('rank*/finished.json'))]
+    phases = [json.loads(p.read_text()) for p in sorted((root/'ranks').glob('rank*/phases/*.json'))]
+    assert len(ranks) == 60 and all(r['success'] for r in ranks)
+    assert all(p['process_group_reaped'] for p in phases)
+    summary = json.loads((root / 'completion_status.json').read_text())
+    assert summary['complete']
+    result = {
+        'complete': True, 'rank0_monotonic_wall_seconds': elapsed,
+        'reservation_gpu_hours_480gpu': elapsed * 480 / 3600,
+        'sum_rank_observed_gpu_hours_8gpu_each': sum(r['elapsed_seconds'] for r in ranks) * 8 / 3600,
+        'encode_phase_worker_slot_hours': sum(p['elapsed_seconds'] * len(p['expected_worker_ids']) / 3600
+                 for p in phases if p['phase'].endswith('_compress')),
+        'decode_phase_worker_slot_hours': sum(p['elapsed_seconds'] * len(p['expected_worker_ids']) / 3600
+                 for p in phases if p['phase'].endswith('_decompress')),
+        'accounting_note': 'Elapsed allocation/phase measures, not GPU utilization integrals; scheduler Pending time excluded. Exact billing requires platform allocation/release records.',
+        'source_bytes': DATASETS[os.environ['GENOSARC_DATASET']]['bytes'],
+        **{k: summary[k] for k in ('source_sha256', 'total_sequence_bases', 'total_archive_bytes',
+           'archive_bits_per_sequence_base', 'source_layout_bytes', 'coordinate_index_gzip_bytes',
+           'total_bundle_bytes', 'bundle_bits_per_sequence_base', 'sum_chunk_encode_seconds', 'sum_chunk_decode_seconds')},
+        'model_bytes_separate': 4984430154, 'model_weights_included_in_bundle': False,
+        'all_phase_process_groups_reaped': True, 'phase_count': len(phases),
+    }
+    atomic_json(root / 'resource_accounting.json', result)
+
+
+def execute(args, rank, root, local, supervisor, monitor):
+    prepared = args.preparation.resolve()
+    ready = json.loads((prepared / 'preparation_ready.json').read_text())
+    assert ready['complete'] and ready['wheel_sha256'] == WHEEL_SHA
+    spec = DATASETS[args.dataset]
+    harness = local / 'launcher_snapshot'
+    harness.mkdir()
+    script_hashes = {}
+    for path in sorted(Path(__file__).parent.iterdir()):
+        if path.suffix in ('.py', '.sh', '.md') and not path.name.startswith('test_'):
+            shutil.copy2(path, harness / path.name)
+            script_hashes[path.name] = digest(harness / path.name)
+    atomic_json(local/'launcher_provenance.json', {'files': script_hashes, 'dataset': args.dataset,
+                'wheel_sha256': WHEEL_SHA, 'code_commit': COMMIT})
+    recorded = ready['datasets'][args.dataset]
+    assert recorded['sha256'] == spec['sha256'] and spec['path'].stat().st_size == spec['bytes']
+    assets, source = prepared/'release', prepared/'source'
+    assert digest(assets/WHEEL) == WHEEL_SHA
+    assert digest(assets/'release_manifest.json') == MANIFEST_SHA
+    assert digest(source/'schemas/SCHEMA_LOCK.json') == SCHEMA_SHA
+    requirements = source / 'environments/muxi-c550-rc5-requirements.txt'
+    assert digest(requirements) == json.loads((assets/'release_manifest.json').read_text())['runtime_environment']['requirements_sha256']
+    supervisor.run('create_environment', [sys.executable, '-m', 'venv', '--system-site-packages', local/'venv'], timeout=120)
+    python, cli = local/'venv/bin/python', local/'venv/bin/genosarc'
+    supervisor.run('offline_install', [python, '-m', 'pip', 'install', '--no-index', '--find-links', WHEELHOUSE,
+                   '--only-binary=:all:', '--ignore-installed', '--no-deps', '-r', requirements, assets/WHEEL], timeout=600)
+    audit = """import importlib.metadata as m,pathlib,sys,zipfile,genosarc
+assert m.version('genosarc')=='1.0.0rc5'
+assert pathlib.Path(genosarc.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+with zipfile.ZipFile(sys.argv[1]) as z:
+ for n in z.namelist():
+  if n.startswith('genosarc/') and not n.endswith('/'):
+   assert pathlib.Path(m.distribution('genosarc').locate_file(n)).read_bytes()==z.read(n),n
+print('installed production files equal accepted wheel')
+"""
+    supervisor.run('installed_package_audit', [python, '-I', '-c', audit, assets/WHEEL], timeout=60)
+    supervisor.run('cli_version', [cli, '--version'], timeout=60)
+    runtime = local / 'runtime.json'
+    supervisor.run('gpu_preflight', [cli, 'check-runtime', '--expected-gpus', '8',
+                   '--requirements', requirements, '--output', runtime], timeout=600)
+    assert json.loads(runtime.read_text())['torch']['version'] == '2.6.0+metax20251108.683'
+    if rank == 0:
+        monitor.stage = 'prepare_plan'
+        supervisor.run('source_initial_hash', ['sha256sum', '--', spec['path']], timeout=600)
+        observed = (local/'logs/source_initial_hash.log').read_text().split()[0]
+        assert observed == spec['sha256']
+        plan = prepared / 'plans' / args.dataset
+        for name, expected in recorded['plan_files_sha256'].items():
+            assert digest(plan / name) == expected, name
+            if name != 'prepare.log':
+                shutil.copy2(plan / name, root / name)
+        shutil.copy2(assets/'release_manifest.json', root/'release_manifest.json')
+        shutil.copy2(source/'schemas/SCHEMA_LOCK.json', root/'SCHEMA_LOCK.json')
+        supervisor.run('model_initial_hash', [cli, 'fingerprint-model', '--model', MODEL,
+                       '--output', root/'model_provenance.json'], timeout=1800)
+        assert json.loads((root/'model_provenance.json').read_text())['aggregate_sha256'] == MODEL_SHA
+        (root / 'plan.ready').touch()
+    wait_for(lambda: (root/'plan.ready').exists(), supervisor, root, monitor, 'wait_plan', 3600)
+    (root/'ranks'/f'rank{rank:03d}'/'preflight.ok').touch()
+    wait_for(lambda: len(list((root/'ranks').glob('rank*/preflight.ok'))) == 60,
+             supervisor, root, monitor, 'all_60_preflights', 1200)
+    for provenance in (root/'ranks').glob('rank*/launcher_provenance.json'):
+        peer = json.loads(provenance.read_text())
+        assert peer['dataset'] == args.dataset and peer['files'] == script_hashes
+    plan = json.loads((root/'chunk_manifest.json').read_text())
+    import csv
+    with (root/'worker_assignment.tsv').open() as handle:
+        assigned = [int(row['chunk_id']) for row in csv.DictReader(handle, delimiter='\t')
+                    if int(row['worker_rank']) == rank]
+    supervisor.note(f'[ASSIGNMENT] rank={rank} chunks={assigned}')
+    for row in plan['rows']:
+        if row['chunk_id'] in assigned:
+            run_chunk(row, cli, root, local, supervisor, monitor)
+    status = root/'worker_status'/f'rank{rank:03d}.status'
+    status.parent.mkdir(exist_ok=True)
+    status.write_text(f'status=0\nrank={rank}\nchunks={assigned}\n')
+    if rank != 0:
+        return
+    wait_for(lambda: len(list((root/'worker_status').glob('rank*.status'))) == 60,
+             supervisor, root, monitor, 'all_chunks_finished', 28800)
+    monitor.stage = 'final_verification'
+    supervisor.run('source_final_hash', ['sha256sum', '--', spec['path']], timeout=600)
+    assert (local/'logs/source_final_hash.log').read_text().split()[0] == spec['sha256']
+    (root/'source_fasta_final_status.txt').write_text('status=PASS\n')
+    supervisor.run('model_final_hash', [cli, 'fingerprint-model', '--model', MODEL,
+                   '--output', root/'model_provenance_final.json'], timeout=1800)
+    supervisor.run('global_index', [cli, 'build-global-index', '--out-root', root], timeout=600)
+    supervisor.run('validate_index', [cli, 'validate-index', root/'whole_genome_coordinate_index.json'], timeout=300)
+    supervisor.run('whole_source_assembly', [cli, 'assemble-fasta', '--layout', root/'source_layout.json',
+                   '--chunks-root', root, '--output', root/'whole_genome_restored.fa',
+                   '--report', root/'whole_file_assembly.json', '--reference', spec['path']], timeout=1800)
+    supervisor.run('whole_source_cmp', ['cmp', '--', spec['path'], root/'whole_genome_restored.fa'], timeout=600)
+    supervisor.run('summarize', [cli, 'summarize-cluster', '--out-root', root,
+                   '--expected-ranks', '60'], timeout=600)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('dataset', choices=DATASETS)
+    parser.add_argument('--preparation', type=Path, default=PREPARATION)
+    parser.add_argument('--out-root', type=Path)
+    args = parser.parse_args()
+    rank = detect_rank(os.environ)
+    root = (args.out_root or OUTPUT/(args.dataset+'_run01')).resolve()
+    if any((root/name).exists() for name in ('completion_status.json', 'experiment_status.json', 'abort_requested.txt')):
+        raise RuntimeError('OUT_ROOT contains an earlier run; choose a new output directory')
+    if (root/'ranks'/f'rank{rank:03d}').exists():
+        request_abort(root, rank, 'duplicate_or_stale_rank_directory')
+        raise RuntimeError('duplicate rank or previous incomplete run; choose a new OUT_ROOT')
+    local = root/'ranks'/f'rank{rank:03d}'
+    local.mkdir(parents=True, exist_ok=False)
+    os.environ['GENOSARC_DATASET'] = args.dataset
+    os.environ['TORCH_EXTENSIONS_DIR'] = str(local/'torch_extensions')
+    label = os.environ.get('POD_NAME') or os.environ.get('HOSTNAME') or socket.gethostname()
+    monitor = RankMonitor(root, local, rank, label)
+    supervisor = Supervisor(local, total_seconds=int(os.environ.get('TOTAL_TIMEOUT_SECONDS', '28800')),
+                            cancel_file=root/'abort_requested.txt')
+    supervisor.identity = f'{label} rank={rank}'
+    monitor.supervisor = supervisor
+    atomic_json(local/'launcher_started.json', {'rank': rank, 'pod': label,
+                'host': socket.gethostname(), 'python': sys.executable, 'pid': os.getpid(),
+                'dataset': args.dataset, 'wheel_sha256': WHEEL_SHA, 'code_commit': COMMIT})
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(TaskInterrupted('SIGTERM')))
+    signal.signal(signal.SIGINT, lambda *_: (_ for _ in ()).throw(TaskInterrupted('SIGINT')))
+    monitor.thread.start()
+    success, error = False, None
+    try:
+        supervisor.note(f'[RANK START] rank={rank} dataset={args.dataset} code={COMMIT}')
+        if rank == 0:
+            (root/'job_started_epoch.txt').write_text(str(int(time.time()))+'\n')
+        host_admission(root, local, rank, label, supervisor, monitor,
+                       excluded_hosts=excluded_host_policy(os.environ.get('EXCLUDED_HOSTS', '')),
+                       timeout=int(os.environ.get('HOST_ADMISSION_TIMEOUT_SECONDS', '300')))
+        execute(args, rank, root, local, supervisor, monitor)
+        success = True
+    except BaseException as exc:
+        error = f'{type(exc).__name__}: {exc}'
+        request_abort(root, rank, error)
+        supervisor.note('[RANK FAIL] ' + error)
+    finally:
+        elapsed = time.monotonic() - supervisor.started
+        atomic_json(local/'finished.json', {'rank': rank, 'success': success, 'error': error,
+                    'elapsed_seconds': elapsed, 'all_process_groups_reaped':
+                    all(p['process_group_reaped'] for p in supervisor.reports)})
+        monitor.stop.set()
+        monitor.thread.join(timeout=10)
+    if rank == 0 and success:
+        try:
+            account(root, elapsed)
+        except BaseException as exc:
+            request_abort(root, rank, f'resource_accounting_failed:{exc}')
+            success = False
+            error = f'resource_accounting_failed:{exc}'
+            atomic_json(local/'finished.json', {'rank': rank, 'success': False,
+                        'error': error, 'elapsed_seconds': elapsed})
+    if rank == 0:
+        atomic_json(root/'experiment_status.json', {'complete': success,
+                    'error': error, 'wheel_sha256': WHEEL_SHA, 'code_commit': COMMIT})
+    if not success:
+        atomic_json(local/'failure_status.json', {'rank': rank, 'error': error, 'success': False})
+    print(f'[RANK END] pod={label} rank={rank} success={success} elapsed={elapsed:.1f}s', flush=True)
+    return 0 if success else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

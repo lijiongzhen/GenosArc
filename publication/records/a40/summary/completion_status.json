@@ -1,0 +1,18 @@
+{
+  "all_process_groups_reaped": true,
+  "complete": true,
+  "configured_batch": 64,
+  "current_case": "high_gc_rep03",
+  "environment_unchanged": true,
+  "expected_repetitions": 3,
+  "finished_at_utc": "2026-11-08T16:07:06.789189+00:00",
+  "formal_passes": 3,
+  "model_final_match": true,
+  "performance_scope": "target GPU 0",
+  "performance_uncontaminated": true,
+  "precheck_included": false,
+  "single_gpu_only": true,
+  "started_at_utc": "2026-11-08T11:28:41.809012+00:00",
+  "version": "1.0.0rc5+batch.1",
+  "workers": 1
+}

@@ -1,0 +1,335 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+BENCHMARK_ROOT=$(cd -- "${SCRIPT_DIR}/../../.." && pwd)
+
+INPUT_FASTA=${INPUT_FASTA:-<LOCAL_PATH>
+EXPECTED_FASTA_BYTES=${EXPECTED_FASTA_BYTES:-3139758018}
+EXPECTED_FASTA_SHA256=${EXPECTED_FASTA_SHA256:-ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce}
+TOTAL_BASES=${TOTAL_BASES:-3088286401}
+FASTA_LINE_LENGTH=${FASTA_LINE_LENGTH:-60}
+
+OUT_ROOT=${OUT_ROOT:-${BENCHMARK_ROOT}/output/20261013_full_hg38_unified_compressor_benchmark/mbgc2_agc_extension}
+BASELINE_ROOT=${BASELINE_ROOT:-$(dirname -- "${OUT_ROOT}")}
+SOFTWARE_ROOT=${SOFTWARE_ROOT:-${OUT_ROOT}/software}
+TOOLS_PREFIX=${TOOLS_PREFIX:-${SOFTWARE_ROOT}/prefix}
+SCRATCH_ROOT=${SCRATCH_ROOT:-<SCRATCH_PATH> -un)}/genos_mbgc2_agc_unified_benchmark}
+
+THREADS=${THREADS:-8}
+REPLICATES=${REPLICATES:-3}
+RUN_CASES=${RUN_CASES:-"mbgc_default agc_default mbgc_max agc_fallback"}
+TIMEOUT_HOURS=${TIMEOUT_HOURS:-24}
+TIMEOUT_KILL_GRACE_SECONDS=${TIMEOUT_KILL_GRACE_SECONDS:-60}
+EXPECTED_CPU_MODEL=${EXPECTED_CPU_MODEL:-Intel(R) Xeon(R) Platinum 8358 CPU @ 2.60GHz}
+ALLOW_CPU_MISMATCH=${ALLOW_CPU_MISMATCH:-0}
+MIN_SCRATCH_FREE_BYTES=${MIN_SCRATCH_FREE_BYTES:-12884901888}
+KEEP_ARCHIVES=${KEEP_ARCHIVES:-1}
+KEEP_FAILED_WORK=${KEEP_FAILED_WORK:-1}
+FORCE=${FORCE:-0}
+DRY_RUN=${DRY_RUN:-0}
+
+MBGC_BIN=${MBGC_BIN:-${TOOLS_PREFIX}/bin/mbgc}
+AGC_BIN=${AGC_BIN:-${TOOLS_PREFIX}/bin/agc}
+TIME_BIN=${TIME_BIN:-/usr/bin/time}
+RUN_ROOT="${OUT_ROOT}/runs"
+STAGED_FASTA="${SCRATCH_ROOT}/input/input.fa"
+
+export CUDA_VISIBLE_DEVICES=""
+export OMP_NUM_THREADS="${THREADS}"
+export OMP_DYNAMIC=FALSE
+export LC_ALL=C
+
+fail() {
+    echo "[ERROR] $*" >&2
+    exit 2
+}
+
+last_metric() {
+    local file=$1
+    local key=$2
+    awk -F '\t' -v key="${key}" '$1 == key {value=$2} END {print value}' "${file}" 2>/dev/null
+}
+
+record_metric() {
+    printf '%s\t%s\n' "$2" "$3" >> "$1"
+}
+
+quote_command() {
+    printf '%q ' "$@"
+    printf '\n'
+}
+
+safe_reset_work_dir() {
+    local target=$1
+    case "${target}" in
+        "${SCRATCH_ROOT}/runs/"*) ;;
+        *) fail "Refusing to reset unsafe work path: ${target}" ;;
+    esac
+    rm -rf -- "${target}"
+    mkdir -p "${target}"
+}
+
+run_timed() {
+    local time_file=$1
+    local stdout_file=$2
+    local stderr_file=$3
+    shift 3
+    "${TIME_BIN}" -f 'elapsed_sec=%e\nuser_sec=%U\nsys_sec=%S\nmax_rss_kb=%M\nexit_status=%x' \
+        -o "${time_file}" timeout --signal=TERM --kill-after="${TIMEOUT_KILL_GRACE_SECONDS}s" \
+        "${TIMEOUT_HOURS}h" "$@" > "${stdout_file}" 2> "${stderr_file}"
+}
+
+for command_name in sha256sum stat timeout awk python3 lscpu; do
+    command -v "${command_name}" >/dev/null || fail "Required command not found: ${command_name}"
+done
+[[ -x "${TIME_BIN}" ]] || fail "GNU time not found: ${TIME_BIN}"
+[[ -x "${MBGC_BIN}" ]] || fail "MBGC2 binary not found: ${MBGC_BIN}; run 00_fetch_build_mbgc2_agc.sh"
+[[ -x "${AGC_BIN}" ]] || fail "AGC binary not found: ${AGC_BIN}; run 00_fetch_build_mbgc2_agc.sh"
+[[ -r "${INPUT_FASTA}" ]] || fail "Input FASTA is not readable: ${INPUT_FASTA}"
+[[ "${THREADS}" =~ ^[1-9][0-9]*$ ]] || fail "THREADS must be a positive integer"
+[[ "${REPLICATES}" =~ ^[1-9][0-9]*$ ]] || fail "REPLICATES must be a positive integer"
+
+actual_cpu=$(lscpu | awk -F: '/^Model name:/ {sub(/^[[:space:]]+/, "", $2); print $2; exit}')
+if [[ "${ALLOW_CPU_MISMATCH}" != 1 ]] && [[ "${actual_cpu}" != "${EXPECTED_CPU_MODEL}" ]]; then
+    fail "CPU mismatch: expected '${EXPECTED_CPU_MODEL}', got '${actual_cpu}'. Use the original A40 CPU node or explicitly set ALLOW_CPU_MISMATCH=1."
+fi
+
+actual_bytes=$(stat -c %s "${INPUT_FASTA}")
+actual_sha=$(sha256sum "${INPUT_FASTA}" | awk '{print $1}')
+[[ "${actual_bytes}" == "${EXPECTED_FASTA_BYTES}" ]] || fail "Input byte count mismatch: ${actual_bytes}"
+[[ "${actual_sha}" == "${EXPECTED_FASTA_SHA256}" ]] || fail "Input SHA256 mismatch: ${actual_sha}"
+
+mkdir -p "${OUT_ROOT}/logs" "${OUT_ROOT}/summaries" "${RUN_ROOT}" "${SCRATCH_ROOT}/input" "${SCRATCH_ROOT}/runs"
+scratch_free=$(df -PB1 "${SCRATCH_ROOT}" | awk 'NR == 2 {print $4}')
+[[ "${scratch_free}" =~ ^[0-9]+$ ]] || fail "Cannot determine scratch free space"
+(( scratch_free >= MIN_SCRATCH_FREE_BYTES )) || fail "Scratch has ${scratch_free} free bytes; at least ${MIN_SCRATCH_FREE_BYTES} required"
+
+if [[ ! -f "${STAGED_FASTA}" ]] || [[ $(stat -c %s "${STAGED_FASTA}" 2>/dev/null || echo 0) != "${EXPECTED_FASTA_BYTES}" ]]; then
+    echo "[STAGE] Copying fixed hg38 FASTA to local RAM disk"
+    cp "${INPUT_FASTA}" "${STAGED_FASTA}.part"
+    mv -f "${STAGED_FASTA}.part" "${STAGED_FASTA}"
+fi
+staged_sha=$(sha256sum "${STAGED_FASTA}" | awk '{print $1}')
+[[ "${staged_sha}" == "${EXPECTED_FASTA_SHA256}" ]] || fail "Staged FASTA SHA256 mismatch: ${staged_sha}"
+
+HOST_META="${OUT_ROOT}/host_metadata.txt"
+{
+    echo "created_at=$(date --iso-8601=seconds)"
+    echo "hostname=$(hostname)"
+    echo "cpu_model=${actual_cpu}"
+    echo "threads=${THREADS}"
+    echo "replicates=${REPLICATES}"
+    echo "run_cases=${RUN_CASES}"
+    echo "input_fasta=${INPUT_FASTA}"
+    echo "input_bytes=${EXPECTED_FASTA_BYTES}"
+    echo "input_bases=${TOTAL_BASES}"
+    echo "input_sha256=${EXPECTED_FASTA_SHA256}"
+    echo "scratch_root=${SCRATCH_ROOT}"
+    echo "cuda_visible_devices=${CUDA_VISIBLE_DEVICES}"
+    uname -a
+    lscpu
+    free -h
+    df -h "${SCRATCH_ROOT}" "${OUT_ROOT}"
+    "${MBGC_BIN}" -v 2>&1
+    "${AGC_BIN}" 2>&1 | head -1
+} > "${HOST_META}"
+
+run_case() {
+    local case_id=$1
+    local replicate=$2
+    local case_dir="${RUN_ROOT}/${case_id}/replicate_$(printf '%02d' "${replicate}")"
+    local case_work="${SCRATCH_ROOT}/runs/${case_id}/replicate_$(printf '%02d' "${replicate}")"
+    local metrics="${case_dir}/metrics.tsv"
+    local metrics_tmp="${metrics}.part.$$"
+    local tool config archive_name restored_rel recovery_semantics version
+    local -a encode_cmd decode_cmd
+
+    case "${case_id}" in
+        mbgc_default)
+            tool=MBGC2
+            config=default_m1
+            archive_name=archive.mbgc
+            restored_rel=decoded/input.fa
+            recovery_semantics=byte-exact-for-fixed-well-formed-fasta
+            version=$("${MBGC_BIN}" -v 2>&1 | head -1)
+            encode_cmd=("${MBGC_BIN}" c -m 1 -t "${THREADS}" -I -i input.fa "${archive_name}")
+            decode_cmd=("${MBGC_BIN}" d -t "${THREADS}" "${archive_name}" decoded)
+            ;;
+        mbgc_max)
+            tool=MBGC2
+            config=max_m3
+            archive_name=archive.mbgc
+            restored_rel=decoded/input.fa
+            recovery_semantics=byte-exact-for-fixed-well-formed-fasta
+            version=$("${MBGC_BIN}" -v 2>&1 | head -1)
+            encode_cmd=("${MBGC_BIN}" c -m 3 -t "${THREADS}" -I -i input.fa "${archive_name}")
+            decode_cmd=("${MBGC_BIN}" d -t "${THREADS}" "${archive_name}" decoded)
+            ;;
+        agc_default)
+            tool=AGC
+            config=default
+            archive_name=archive.agc
+            restored_rel=decoded/input.fa
+            recovery_semantics=byte-exact-for-fixed-input-external-line-length-60
+            version=$("${AGC_BIN}" 2>&1 | head -1)
+            encode_cmd=("${AGC_BIN}" create -t "${THREADS}" -o "${archive_name}" input.fa)
+            decode_cmd=("${AGC_BIN}" getcol -t "${THREADS}" -l "${FASTA_LINE_LENGTH}" -o decoded "${archive_name}")
+            ;;
+        agc_fallback)
+            tool=AGC
+            config=fallback_f0.001
+            archive_name=archive.agc
+            restored_rel=decoded/input.fa
+            recovery_semantics=byte-exact-for-fixed-input-external-line-length-60
+            version=$("${AGC_BIN}" 2>&1 | head -1)
+            encode_cmd=("${AGC_BIN}" create -f 0.001 -t "${THREADS}" -o "${archive_name}" input.fa)
+            decode_cmd=("${AGC_BIN}" getcol -t "${THREADS}" -l "${FASTA_LINE_LENGTH}" -o decoded "${archive_name}")
+            ;;
+        *)
+            echo "[ERROR] Unknown case: ${case_id}" >&2
+            return 2
+            ;;
+    esac
+
+    mkdir -p "${case_dir}"
+    if [[ "${FORCE}" != 1 ]] && [[ "$(last_metric "${metrics}" roundtrip)" == true ]]; then
+        echo "[SKIP] ${case_id} replicate=${replicate} already passed"
+        return 0
+    fi
+
+    if [[ "${DRY_RUN}" == 1 ]]; then
+        echo "[DRY_RUN] case=${case_id} replicate=${replicate} tool=${tool} config=${config}"
+        printf '[DRY_RUN] encode: '; quote_command "${encode_cmd[@]}"
+        printf '[DRY_RUN] decode: '; quote_command "${decode_cmd[@]}"
+        return 0
+    fi
+
+    safe_reset_work_dir "${case_work}"
+    ln -s "${STAGED_FASTA}" "${case_work}/input.fa"
+    mkdir -p "${case_work}/decoded"
+    : > "${metrics_tmp}"
+    record_metric "${metrics_tmp}" tool "${tool}"
+    record_metric "${metrics_tmp}" case_id "${case_id}"
+    record_metric "${metrics_tmp}" config "${config}"
+    record_metric "${metrics_tmp}" replicate "${replicate}"
+    record_metric "${metrics_tmp}" input_scope full-fasta
+    record_metric "${metrics_tmp}" recovery_semantics "${recovery_semantics}"
+    record_metric "${metrics_tmp}" version "${version}"
+    record_metric "${metrics_tmp}" threads "${THREADS}"
+    record_metric "${metrics_tmp}" input_bytes "${EXPECTED_FASTA_BYTES}"
+    record_metric "${metrics_tmp}" denominator_bases "${TOTAL_BASES}"
+    record_metric "${metrics_tmp}" input_sha256 "${EXPECTED_FASTA_SHA256}"
+    record_metric "${metrics_tmp}" started_at "$(date --iso-8601=seconds)"
+    quote_command "${encode_cmd[@]}" > "${case_dir}/encode_command.txt"
+    quote_command "${decode_cmd[@]}" > "${case_dir}/decode_command.txt"
+
+    echo "[ENCODE] case=${case_id} replicate=${replicate}"
+    (
+        cd "${case_work}" || exit 2
+        run_timed "${case_dir}/encode_time.txt" "${case_dir}/encode.stdout.log" \
+            "${case_dir}/encode.stderr.log" "${encode_cmd[@]}"
+    )
+    local encode_rc=$?
+    record_metric "${metrics_tmp}" encode_rc "${encode_rc}"
+    if [[ "${encode_rc}" != 0 ]] || [[ ! -s "${case_work}/${archive_name}" ]]; then
+        record_metric "${metrics_tmp}" encode_status failed
+        record_metric "${metrics_tmp}" roundtrip false
+        mv -f "${metrics_tmp}" "${metrics}"
+        echo "[FAIL] ${case_id} replicate=${replicate} encode_rc=${encode_rc}" >&2
+        [[ "${KEEP_FAILED_WORK}" == 1 ]] || safe_reset_work_dir "${case_work}"
+        return 1
+    fi
+
+    local archive_bytes archive_sha archive_bpb archive_ratio encode_elapsed
+    archive_bytes=$(stat -c %s "${case_work}/${archive_name}")
+    archive_sha=$(sha256sum "${case_work}/${archive_name}" | awk '{print $1}')
+    archive_bpb=$(awk -v bytes="${archive_bytes}" -v bases="${TOTAL_BASES}" 'BEGIN {printf "%.9f", 8 * bytes / bases}')
+    archive_ratio=$(awk -v bytes="${archive_bytes}" -v input="${EXPECTED_FASTA_BYTES}" 'BEGIN {printf "%.9f", bytes / input}')
+    record_metric "${metrics_tmp}" encode_status success
+    record_metric "${metrics_tmp}" archive_bytes "${archive_bytes}"
+    record_metric "${metrics_tmp}" archive_sha256 "${archive_sha}"
+    record_metric "${metrics_tmp}" archive_bpb "${archive_bpb}"
+    record_metric "${metrics_tmp}" archive_to_input_ratio "${archive_ratio}"
+    while IFS='=' read -r key value; do
+        [[ -n "${key}" ]] && record_metric "${metrics_tmp}" "encode_${key}" "${value}"
+    done < "${case_dir}/encode_time.txt"
+    encode_elapsed=$(last_metric "${metrics_tmp}" encode_elapsed_sec)
+    record_metric "${metrics_tmp}" encode_mib_per_sec \
+        "$(awk -v bytes="${EXPECTED_FASTA_BYTES}" -v sec="${encode_elapsed}" 'BEGIN {if (sec > 0) printf "%.6f", bytes / 1048576 / sec}')"
+
+    echo "[DECODE] case=${case_id} replicate=${replicate}"
+    (
+        cd "${case_work}" || exit 2
+        run_timed "${case_dir}/decode_time.txt" "${case_dir}/decode.stdout.log" \
+            "${case_dir}/decode.stderr.log" "${decode_cmd[@]}"
+    )
+    local decode_rc=$?
+    record_metric "${metrics_tmp}" decode_rc "${decode_rc}"
+    if [[ "${decode_rc}" != 0 ]] || [[ ! -f "${case_work}/${restored_rel}" ]]; then
+        record_metric "${metrics_tmp}" decode_status failed
+        record_metric "${metrics_tmp}" roundtrip false
+        mv -f "${metrics_tmp}" "${metrics}"
+        echo "[FAIL] ${case_id} replicate=${replicate} decode_rc=${decode_rc}" >&2
+        [[ "${KEEP_FAILED_WORK}" == 1 ]] || safe_reset_work_dir "${case_work}"
+        return 1
+    fi
+
+    local restored_sha restored_bytes decode_elapsed
+    restored_sha=$(sha256sum "${case_work}/${restored_rel}" | awk '{print $1}')
+    restored_bytes=$(stat -c %s "${case_work}/${restored_rel}")
+    record_metric "${metrics_tmp}" restored_sha256 "${restored_sha}"
+    record_metric "${metrics_tmp}" restored_bytes "${restored_bytes}"
+    while IFS='=' read -r key value; do
+        [[ -n "${key}" ]] && record_metric "${metrics_tmp}" "decode_${key}" "${value}"
+    done < "${case_dir}/decode_time.txt"
+    decode_elapsed=$(last_metric "${metrics_tmp}" decode_elapsed_sec)
+    record_metric "${metrics_tmp}" decode_mib_per_sec \
+        "$(awk -v bytes="${EXPECTED_FASTA_BYTES}" -v sec="${decode_elapsed}" 'BEGIN {if (sec > 0) printf "%.6f", bytes / 1048576 / sec}')"
+
+    if [[ "${restored_sha}" != "${EXPECTED_FASTA_SHA256}" ]] || [[ "${restored_bytes}" != "${EXPECTED_FASTA_BYTES}" ]]; then
+        record_metric "${metrics_tmp}" decode_status hash-mismatch
+        record_metric "${metrics_tmp}" roundtrip false
+        mv -f "${metrics_tmp}" "${metrics}"
+        echo "[FAIL] ${case_id} replicate=${replicate}: full FASTA mismatch" >&2
+        return 1
+    fi
+
+    if [[ "${KEEP_ARCHIVES}" == 1 ]]; then
+        cp "${case_work}/${archive_name}" "${case_dir}/${archive_name}.part"
+        mv -f "${case_dir}/${archive_name}.part" "${case_dir}/${archive_name}"
+        printf '%s  %s\n' "${archive_sha}" "${archive_name}" > "${case_dir}/archive.sha256"
+        record_metric "${metrics_tmp}" retained_archive_path "${case_dir}/${archive_name}"
+    fi
+    record_metric "${metrics_tmp}" decode_status success
+    record_metric "${metrics_tmp}" roundtrip true
+    record_metric "${metrics_tmp}" completed_at "$(date --iso-8601=seconds)"
+    mv -f "${metrics_tmp}" "${metrics}"
+    safe_reset_work_dir "${case_work}"
+    echo "[PASS] ${case_id} replicate=${replicate} bpb=${archive_bpb} encode_sec=${encode_elapsed} decode_sec=${decode_elapsed}"
+    return 0
+}
+
+overall_rc=0
+for replicate in $(seq 1 "${REPLICATES}"); do
+    for case_id in ${RUN_CASES}; do
+        run_case "${case_id}" "${replicate}" || overall_rc=1
+    done
+done
+
+if [[ "${DRY_RUN}" != 1 ]]; then
+    python3 "${SCRIPT_DIR}/summarize_mbgc2_agc.py" \
+        --run-root "${RUN_ROOT}" \
+        --legacy-root "${BASELINE_ROOT}/practical" \
+        --output-dir "${OUT_ROOT}/summaries" \
+        --expected-replicates "${REPLICATES}" || overall_rc=1
+fi
+
+if [[ "${DRY_RUN}" == 1 ]] && [[ "${overall_rc}" == 0 ]]; then
+    echo "[DRY_RUN COMPLETE] Input, platform, tools, and commands passed preflight; no benchmark was executed"
+elif [[ "${overall_rc}" == 0 ]]; then
+    echo "[COMPLETE] All requested MBGC2/AGC cases passed full-file roundtrip verification"
+else
+    echo "[INCOMPLETE] At least one requested case failed or is missing" >&2
+fi
+exit "${overall_rc}"

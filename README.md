@@ -1,173 +1,132 @@
 # GenosArc
 
-GenosArc is a lossless FASTA archive codec that converts probabilities from
-the public Genos-1.2B genomic language model into integer CDFs and range-coded
-payloads. This repository is the publication-oriented extraction of the code
-used for the GigaScience Technical Note experiments.
+GenosArc is a lossless FASTA archive codec driven by probabilities from the
+public Genos-1.2B genomic foundation model. This public repository provides the
+software, experimental records, test data and reproduction instructions for
+the GigaScience Technical Note, *GenosArc: high-ratio lossless FASTA compression
+using a genomic foundation model*.
 
-The `1.0.0-rc5` private test prerelease contains the
-frozen whole-file codec, coordinate-contiguous wave scheduler, complete-file
-verification, coordinate indexes, indexed region extraction, and a generic
-60-rank x 8-GPU Muxi launcher.
+## Publication Software and Evidence
 
-rc5 introduces byte-preserving FASTA layout in archive v2. The same existing
-wheel passed its isolated installed-wheel CPU gate and real single-node,
-eight-GPU Muxi inference acceptance; it was promoted without rebuilding.
-See [the input contract](docs/FASTA_INPUT_CONTRACT.md) and
-[the accepted rc5 release](docs/RC5_ACCEPTED_RELEASE.md) for artifact identity,
-evidence and tested scope.
-Distributed jobs also save a [source-layout companion](docs/SOURCE_LAYOUT_SPEC.md)
-and assemble the original full-file bytes after restoring all chunks. The
-acceptance reconstructed a six-record original FASTA from four actual decoded
-chunks. Full 60-rank, hg38 and T2T-YAO rc5 experiments remain the next stage.
+The experiments use **two distinct, frozen software artifacts**:
 
-The release tag points to the accepted code commit; documentation on the
-default branch can include later acceptance reports. The tagged schema lock
-and wheel README retain their build-time CPU-stage wording. The release
-manifest and acceptance summary record the subsequent GPU acceptance.
+| Experiments | Software | Tested execution |
+| --- | --- | --- |
+| Complete hg38 and T2T-YAO paternal/maternal FASTA; indexed region extraction | Original `1.0.0rc5` | MetaX C550, batch 320; complete genomes on 60 ranks x 8 GPUs |
+| Three technical repetitions of one 1 Mb hg38 interval | `1.0.0rc5+batch.1` extension | One NVIDIA A40, batch 64 |
 
-## Frozen publication profile
+The original [rc5 release](https://github.com/lijiongzhen/GenosArc/releases/tag/v1.0.0-rc5)
+and its wheel are unchanged. The default-branch codec remains rc5. The A40
+extension's **original wheel, matching source snapshot, source manifest and
+patch** are provided separately in the
+[publication evidence release](https://github.com/lijiongzhen/GenosArc/releases/tag/v2026.12.03-experiments).
+Do not rebuild an existing version and substitute it for the original wheel.
 
-The primary profile is `speed-v1`:
+See the [publication guide](publication/README.md) for input preprocessing,
+checksums, environments, commands, original measurements, exclusions and
+downloadable compressed genome archives. The records cover 3 whole genomes,
+3 A40 repetitions and 135 successful executions of 45 distinct region queries.
+The whole-genome archive bundles are 286,492,767 (hg38), 266,107,292 (paternal)
+and 283,320,064 (maternal) bytes, excluding the shared model. All three original
+FASTA files were restored byte for byte. Region outputs are checked for
+sequence equality and have newly formatted FASTA headers and line wrapping.
+
+CPU-only evidence verification requires Python 3.10+ and no GPU/model:
+
+```bash
+python3 publication/verify_records.py
+```
+
+This recomputes summary metrics and checks the evidence manifest; it does not
+rerun inference. Historical rc5 acceptance documents describe the earlier
+single-node acceptance stage. The publication guide records the subsequent
+complete experiments.
+
+## Frozen Codec Profile
 
 | Setting | Value |
-| --- | ---: |
-| payload block | 4,096 A/C/G/T bases |
-| anchor | 64 A/C/G/T bases |
-| integer CDF | 12 bits |
-| temperature | 1.0 |
-| side streams | Brotli level 11 |
-| Muxi C550 wave batch | 320 blocks/GPU |
-| scheduling | `contiguous-wave-v1` |
-| model inference dtype | BF16 |
-| deterministic mode | enabled, strict |
+| --- | --- |
+| Profile | `speed-v1` |
+| Payload block / anchor | 4,096 / 64 A/C/G/T bases |
+| Integer CDF / temperature | 12 bits / 1.0 |
+| Side streams | Brotli level 11 |
+| Scheduling | `contiguous-wave-v1` |
+| Inference dtype / determinism | BF16 / strict deterministic |
+| Wave batch | 320 on C550; 64 for the A40 experiment |
 
-The execution batch is recorded in every archive, and archives must be decoded
-with their recorded schedule. MetaX C550 on the Muxi platform is the officially
-supported and publication-validated v1 runtime. NVIDIA A40 support is planned
-for a later compatibility test; it is not part of the current v1 support
-claim. Cross-platform archive interchange is not claimed.
+The batch and worker schedule are recorded in each archive and must be replayed
+at decoding. The original rc5 reader requires batch 320. The separate extension
+accepts positive recorded batch sizes. Cross-platform archive interchange is
+not claimed; A40 usability was tested on one declared fragment, not complete
+genomes or a C550/A40 speed comparison.
 
-## Model dependency
+## Model Dependency
 
-The model is public and ungated:
+- Source: [BGI-HangzhouAI/Genos](https://github.com/BGI-HangzhouAI/Genos)
+- Weights: [Genos-1.2B](https://huggingface.co/BGI-HangzhouAI/Genos-1.2B)
+- Frozen revision: `7774c6bff2af54869436ffa02ef51e944ebbb8a8`
+- Asset-set SHA256: `364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0`
 
-- repository: <https://github.com/BGI-HangzhouAI/Genos>
-- weights: <https://huggingface.co/BGI-HangzhouAI/Genos-1.2B>
-- frozen Hugging Face revision: `7774c6bff2af54869436ffa02ef51e944ebbb8a8`
-- experiment asset-set SHA256: `364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0`
+Model files are downloaded separately and are not redistributed here. See
+[model file hashes and upstream license statements](docs/MODEL_ASSET.md).
+The shared model files total 4,984,430,154 bytes and are excluded from archive
+bundle sizes.
 
-The model files are not redistributed in this repository. See
-[`docs/MODEL_ASSET.md`](docs/MODEL_ASSET.md) for file hashes and license notes.
-The upstream Genos GitHub repository identifies Apache-2.0, while the
-Genos-1.2B Hugging Face model card identifies MIT; GenosArc records both
-statements rather than replacing either one.
+## Install and Use
 
-## Install
+Install the accelerator-specific PyTorch stack separately, then the frozen
+runtime dependencies and the appropriate **downloaded release wheel**. Complete
+instructions for both versions are in [the reproduction guide](publication/REPRODUCING.md).
+PyPI distribution is not required or claimed.
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --requirement environments/muxi-c550-rc5-requirements.txt
-python -m pip install --no-deps -e .
-```
-
-Install the PyTorch build appropriate for the target accelerator separately.
-The supported v1 environment uses a MetaX-provided PyTorch build on C550.
-Publication runs then install the task-local packages from
-`environments/muxi-c550-rc5-requirements.txt`; the lock intentionally does not
-replace the vendor PyTorch stack. Compression and decompression accept only a
-local Genos-1.2B directory whose frozen metadata hashes match the release.
-
-The canonical repository is <https://github.com/lijiongzhen/GenosArc>. It is
-private while the release-candidate experiments are completed and will be
-made public before manuscript submission. Authorized users can install a
-tagged release candidate from GitHub; PyPI publication remains undecided. The
-`.gfarcb` suffix identifies archives created by GenosArc; it is not a software
-download format. See
-[`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) for the current and planned
-installation paths.
-
-## Current commands
-
-```bash
+# Install the target platform's PyTorch build first.
+python -m pip install -r environments/muxi-c550-rc5-requirements.txt
+python -m pip install --no-deps genosarc-1.0.0rc5-py3-none-any.whl
 genosarc --version
 genosarc --help
-genosarc compress --model /path/to/Genos-1.2B --input input.fa --output input.gfarcb
-genosarc decompress --model /path/to/Genos-1.2B --input input.gfarcb --output restored.fa
-genosarc verify --archive input.gfarcb --model /path/to/Genos-1.2B
-genosarc verify --archive input.gfarcb --structural-only
-genosarc extract-region \
-  --index whole_genome_coordinate_index.json \
-  --region chr1:1000000-2000000 \
-  --model /path/to/Genos-1.2B \
-  --output chr1_1000000_2000000.fa
-genosarc build-chunk-index --help
-genosarc build-global-index --help
-genosarc inspect-archive ARCHIVE.gfarcb
-genosarc validate-index coordinate-index.json
-genosarc migrate-archive-v1 \
-  --input legacy.gfarcb \
-  --output release.gfarcb \
-  --model-provenance model_provenance_final.json
 ```
 
-The region syntax is 1-based inclusive by default. GenosArc decodes every
-complete access unit overlapping the request and returns only the requested
-coordinate interval; the report records access amplification and decoded wave
-identities.
-
-Example Muxi roundtrip test:
+The following C550 example uses the original rc5 wheel:
 
 ```bash
-genosarc roundtrip \
-  --model /path/to/Genos-1.2B \
-  --input input.fa \
-  --out-dir output \
-  --per-gpu-batch 320 \
-  --workers 8 \
-  --gpu-ids 0,1,2,3,4,5,6,7 \
-  --dtype bf16 \
-  --strict-deterministic
+genosarc roundtrip --model /path/to/Genos-1.2B --input input.fa --out-dir output \
+  --per-gpu-batch 320 --workers 8 --gpu-ids 0,1,2,3,4,5,6,7 \
+  --dtype bf16 --strict-deterministic
+genosarc extract-region --index hg38/whole_genome_coordinate_index.json.gz \
+  --region chr1:1000000-2000000 --model /path/to/Genos-1.2B --output region.fa
 ```
 
-The generic publication launcher is under `cluster/muxi_60x8/`. It invokes
-only an installed `genosarc 1.0.0-rc5` executable and rejects another version;
-it never imports source files from this checkout or an experiment directory.
+Coordinates are 1-based inclusive by default. Extraction decodes complete
+overlapping access units and returns only the requested interval. Full cluster
+execution is documented in [the 60-rank launcher](cluster/muxi_60x8/README.md).
 
-Release tooling and the historical single-node 27 Mb workflow are under
-`release/`. The accepted rc5 artifact uses the separate archive v2 boundary
-and full-source assembly matrix documented in
-[`docs/RC5_ACCEPTED_RELEASE.md`](docs/RC5_ACCEPTED_RELEASE.md). Its release
-manifest binds the original Git commit and tag, unchanged wheel SHA256,
-schema lock, model identity and CPU/Muxi acceptance evidence. Download the
-attached wheel rather than rebuilding the same rc5 version.
+## Formats and Tests
 
-## Formats
+Archive v2 preserves FASTA layout, including record order, headers and line
+endings. Chunk/global indexes use relative archive references. See the
+[input contract](docs/FASTA_INPUT_CONTRACT.md),
+[archive/index specification](docs/FORMAT_SPEC_V2.md),
+[source layout specification](docs/SOURCE_LAYOUT_SPEC.md), and `schemas/`.
 
-The publication writer is frozen to:
+With the runtime dependencies installed, run the codec's CPU tests with:
 
-- archive metadata: `genosarc-gfarcb` version 2, with v1 read compatibility;
-- physical archive: `GFARC_BLOCK_V2` with a canonical JSON header;
-- chunk coordinate index: `org.genosarc.chunk-coordinate-index` version 1;
-- global coordinate index: `org.genosarc.global-coordinate-index` version 1.
+```bash
+python -m unittest discover -s tests -v
+```
 
-All new indexes store archive references as relative paths. Full definitions
-and compatibility rules are in [`docs/FORMAT_SPEC_V2.md`](docs/FORMAT_SPEC_V2.md)
-and the machine-readable JSON Schemas under `schemas/`.
-The supported execution path and retained compatibility modules are described
-in [`docs/CODE_LAYOUT.md`](docs/CODE_LAYOUT.md).
+These tests use synthetic fixtures and mocked inference. Actual GPU experiment
+records and their limitations are documented separately under `publication/`.
 
-## License
+## License and Maintainer
 
-GenosArc is licensed under Apache License 2.0. The first planned public-release
-year is 2026, but the exact legal copyright holder must be confirmed before
-the repository is made public. Third-party model and dependency terms are
-documented separately. See
-[`PROJECT_CONFIRMATIONS.md`](PROJECT_CONFIRMATIONS.md).
+GenosArc software is licensed under [Apache License 2.0](LICENSE). Upstream
+model and dependency terms are recorded separately. Source FASTA data retain
+their upstream terms; official locations and identifiers are included in the
+publication records.
 
-## Maintainer
-
-The initial repository maintainer is Jiongzhen Li
-(<lijiongzhen@genomics.cn>, GitHub `lijiongzhen`). The complete software-author
-and article-author lists remain separate publication metadata.
+Maintainer: Jiongzhen Li ([lijiongzhen](https://github.com/lijiongzhen),
+lijiongzhen@genomics.cn). Software-author and article-author metadata are
+separate from the maintainer role.

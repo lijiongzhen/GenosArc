@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Summarize MBGC2/AGC replicates and merge primary cases with the prior baselines."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import statistics
+from pathlib import Path
+
+
+NUMERIC_FIELDS = (
+    "archive_bytes",
+    "archive_bpb",
+    "archive_to_input_ratio",
+    "encode_elapsed_sec",
+    "encode_mib_per_sec",
+    "encode_max_rss_kb",
+    "decode_elapsed_sec",
+    "decode_mib_per_sec",
+    "decode_max_rss_kb",
+)
+
+
+def read_metrics(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            key, sep, value = line.rstrip("\n").partition("\t")
+            if sep:
+                values[key] = value
+    return values
+
+
+def inclusive_quartiles(values: list[float]) -> tuple[float, float]:
+    if len(values) == 1:
+        return values[0], values[0]
+    return tuple(statistics.quantiles(values, n=4, method="inclusive")[:3:2])
+
+
+def number(value: float, field: str) -> str:
+    if field in {"archive_bytes", "encode_max_rss_kb", "decode_max_rss_kb"}:
+        return f"{value:.1f}"
+    return f"{value:.9f}"
+
+
+def write_tsv(path: Path, fieldnames: list[str], rows: list[dict[str, object]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, delimiter="\t", extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run-root", type=Path, required=True)
+    parser.add_argument("--legacy-root", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--expected-replicates", type=int, default=3)
+    args = parser.parse_args()
+
+    runs: list[dict[str, str]] = []
+    for path in sorted(args.run_root.glob("*/replicate_*/metrics.tsv")):
+        row = read_metrics(path)
+        row["metrics_path"] = str(path)
+        runs.append(row)
+
+    all_fields = [
+        "tool", "case_id", "config", "replicate", "version", "threads",
+        "input_scope", "recovery_semantics", "encode_status", "decode_status", "roundtrip",
+        *NUMERIC_FIELDS, "archive_sha256", "restored_sha256", "metrics_path",
+    ]
+    write_tsv(args.output_dir / "mbgc2_agc_all_runs.tsv", all_fields, runs)
+
+    groups: dict[str, list[dict[str, str]]] = {}
+    for row in runs:
+        groups.setdefault(row.get("case_id", "unknown"), []).append(row)
+
+    summary_rows: list[dict[str, object]] = []
+    all_complete = True
+    for case_id in sorted(groups):
+        group = groups[case_id]
+        passed = [row for row in group if row.get("roundtrip") == "true"]
+        complete = len(passed) == args.expected_replicates
+        all_complete = all_complete and complete
+        first = group[0]
+        output: dict[str, object] = {
+            "tool": first.get("tool", ""),
+            "case_id": case_id,
+            "config": first.get("config", ""),
+            "version": first.get("version", ""),
+            "threads": first.get("threads", ""),
+            "input_scope": first.get("input_scope", ""),
+            "recovery_semantics": first.get("recovery_semantics", ""),
+            "expected_replicates": args.expected_replicates,
+            "successful_replicates": len(passed),
+            "complete": str(complete).lower(),
+        }
+        for field in NUMERIC_FIELDS:
+            values = [float(row[field]) for row in passed if row.get(field)]
+            if not values:
+                output[f"{field}_median"] = ""
+                output[f"{field}_q1"] = ""
+                output[f"{field}_q3"] = ""
+                output[f"{field}_min"] = ""
+                output[f"{field}_max"] = ""
+                continue
+            q1, q3 = inclusive_quartiles(values)
+            output[f"{field}_median"] = number(statistics.median(values), field)
+            output[f"{field}_q1"] = number(q1, field)
+            output[f"{field}_q3"] = number(q3, field)
+            output[f"{field}_min"] = number(min(values), field)
+            output[f"{field}_max"] = number(max(values), field)
+        summary_rows.append(output)
+
+    summary_fields = [
+        "tool", "case_id", "config", "version", "threads", "input_scope",
+        "recovery_semantics", "expected_replicates", "successful_replicates", "complete",
+    ]
+    for field in NUMERIC_FIELDS:
+        summary_fields.extend(
+            f"{field}_{stat}" for stat in ("median", "q1", "q3", "min", "max")
+        )
+    write_tsv(args.output_dir / "mbgc2_agc_summary.tsv", summary_fields, summary_rows)
+
+    combined: list[dict[str, object]] = []
+    for path in sorted(args.legacy_root.glob("*/metrics.tsv")):
+        row = read_metrics(path)
+        if row.get("encode_status") != "success":
+            continue
+        combined.append(
+            {
+                "tool": row.get("tool", path.parent.name),
+                "profile": "practical",
+                "config": "legacy-practical",
+                "version": row.get("version", ""),
+                "input_scope": row.get("input_scope", ""),
+                "recovery_semantics": row.get("recovery_semantics", ""),
+                "timing_statistic": "single_run",
+                "repetitions": 1,
+                "archive_bytes": row.get("archive_bytes", ""),
+                "archive_bpb": row.get("archive_bpb", ""),
+                "encode_elapsed_sec": row.get("encode_elapsed_sec", ""),
+                "encode_max_rss_kb": row.get("encode_max_rss_kb", ""),
+                "decode_elapsed_sec": row.get("decode_elapsed_sec", ""),
+                "decode_max_rss_kb": row.get("decode_max_rss_kb", ""),
+                "roundtrip": row.get("roundtrip", ""),
+            }
+        )
+
+    for row in summary_rows:
+        if row["config"] != "default":
+            if row["config"] != "default_m1":
+                continue
+        combined.append(
+            {
+                "tool": row["tool"],
+                "profile": "practical",
+                "config": row["config"],
+                "version": row["version"],
+                "input_scope": row["input_scope"],
+                "recovery_semantics": row["recovery_semantics"],
+                "timing_statistic": "median",
+                "repetitions": row["successful_replicates"],
+                "archive_bytes": row.get("archive_bytes_median", ""),
+                "archive_bpb": row.get("archive_bpb_median", ""),
+                "encode_elapsed_sec": row.get("encode_elapsed_sec_median", ""),
+                "encode_max_rss_kb": row.get("encode_max_rss_kb_median", ""),
+                "decode_elapsed_sec": row.get("decode_elapsed_sec_median", ""),
+                "decode_max_rss_kb": row.get("decode_max_rss_kb_median", ""),
+                "roundtrip": str(row["complete"]).lower(),
+            }
+        )
+
+    combined_fields = [
+        "tool", "profile", "config", "version", "input_scope", "recovery_semantics",
+        "timing_statistic", "repetitions", "archive_bytes", "archive_bpb",
+        "encode_elapsed_sec", "encode_max_rss_kb", "decode_elapsed_sec",
+        "decode_max_rss_kb", "roundtrip",
+    ]
+    write_tsv(args.output_dir / "combined_practical_summary.tsv", combined_fields, combined)
+    print(f"[SUMMARY] {args.output_dir / 'mbgc2_agc_summary.tsv'}")
+    print(f"[SUMMARY] {args.output_dir / 'combined_practical_summary.tsv'}")
+    return 0 if all_complete and bool(groups) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

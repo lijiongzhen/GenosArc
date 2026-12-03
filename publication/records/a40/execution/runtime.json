@@ -1,0 +1,140 @@
+{
+  "determinism_environment": {
+    "ATTN_IMPLEMENTATION": "sdpa",
+    "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+    "CUDA_DEVICE_MAX_CONNECTIONS": null,
+    "NVIDIA_TF32_OVERRIDE": null,
+    "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE": "0"
+  },
+  "format": "genosarc-runtime-report-v1",
+  "genosarc_release": "1.0.0-rc5+batch.1",
+  "genosarc_version": "1.0.0rc5+batch.1",
+  "gpus": {
+    "count": 1,
+    "names": [
+      "NVIDIA A40"
+    ]
+  },
+  "host": "<REDACTED_IDENTIFIER>",
+  "packages": {
+    "Brotli": "1.2.1",
+    "filelock": "3.20.3",
+    "huggingface-hub": "0.35.3",
+    "jsonschema": "4.25.1",
+    "numpy": "1.26.4",
+    "pip": "23.0.1",
+    "safetensors": "0.6.2",
+    "setuptools": "79.0.1",
+    "tokenizers": "0.21.4",
+    "transformers": "4.52.4",
+    "wheel": null
+  },
+  "platform": "Linux-5.15.0-52-generic-x86_64-with-glibc2.35",
+  "python": "3.10.20 | packaged by conda-forge | (main, Mar  5 2026, 16:42:22) [GCC 14.3.0]",
+  "requirements": {
+    "mismatches": {},
+    "path": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run04/environment/requirements-runtime.txt",
+    "versions": {
+      "Brotli": {
+        "expected": "1.2.1",
+        "observed": "1.2.1"
+      },
+      "PyYAML": {
+        "expected": "6.0.3",
+        "observed": "6.0.3"
+      },
+      "attrs": {
+        "expected": "26.1.0",
+        "observed": "26.1.0"
+      },
+      "certifi": {
+        "expected": "2026.10.23",
+        "observed": "2026.10.23"
+      },
+      "charset-normalizer": {
+        "expected": "3.5.2",
+        "observed": "3.5.2"
+      },
+      "filelock": {
+        "expected": "3.20.3",
+        "observed": "3.20.3"
+      },
+      "fsspec": {
+        "expected": "2026.9.0",
+        "observed": "2026.9.0"
+      },
+      "hf-xet": {
+        "expected": "1.7.0",
+        "observed": "1.7.0"
+      },
+      "huggingface-hub": {
+        "expected": "0.35.3",
+        "observed": "0.35.3"
+      },
+      "idna": {
+        "expected": "3.20",
+        "observed": "3.20"
+      },
+      "jsonschema": {
+        "expected": "4.25.1",
+        "observed": "4.25.1"
+      },
+      "jsonschema-specifications": {
+        "expected": "2025.9.1",
+        "observed": "2025.9.1"
+      },
+      "numpy": {
+        "expected": "1.26.4",
+        "observed": "1.26.4"
+      },
+      "packaging": {
+        "expected": "26.3",
+        "observed": "26.3"
+      },
+      "referencing": {
+        "expected": "0.37.0",
+        "observed": "0.37.0"
+      },
+      "regex": {
+        "expected": "2026.9.29",
+        "observed": "2026.9.29"
+      },
+      "requests": {
+        "expected": "2.34.2",
+        "observed": "2.34.2"
+      },
+      "rpds-py": {
+        "expected": "0.30.0",
+        "observed": "0.30.0"
+      },
+      "safetensors": {
+        "expected": "0.6.2",
+        "observed": "0.6.2"
+      },
+      "tokenizers": {
+        "expected": "0.21.4",
+        "observed": "0.21.4"
+      },
+      "tqdm": {
+        "expected": "4.70.1",
+        "observed": "4.70.1"
+      },
+      "transformers": {
+        "expected": "4.52.4",
+        "observed": "4.52.4"
+      },
+      "typing_extensions": {
+        "expected": "4.16.0",
+        "observed": "4.16.0"
+      },
+      "urllib3": {
+        "expected": "2.8.0",
+        "observed": "2.8.0"
+      }
+    }
+  },
+  "torch": {
+    "cuda_compatibility": "12.6",
+    "version": "2.7.1+cu126"
+  }
+}

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Download immutable release assets and validate full sources with installed CLI."""
+import argparse
+import hashlib
+import json
+import subprocess
+import tarfile
+import time
+from pathlib import Path
+
+from config import (COMMIT, CPU_CLI, DATASETS, MANIFEST_SHA, PREPARATION,
+                    REPOSITORY, SCHEMA_SHA, SOURCE_TAR, SOURCE_TAR_SHA,
+                    TAG, WHEEL, WHEEL_SHA)
+
+
+def digest(path):
+    sha = hashlib.sha256()
+    with Path(path).open('rb') as handle:
+        for data in iter(lambda: handle.read(8 * 1024 * 1024), b''):
+            sha.update(data)
+    return sha.hexdigest()
+
+
+def write_json(path, value):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + '.tmp')
+    temporary.write_text(json.dumps(value, indent=2, default=str) + '\n')
+    temporary.replace(path)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--preparation', type=Path, default=PREPARATION)
+    args = parser.parse_args()
+    root = args.preparation.resolve()
+    root.mkdir(parents=True, exist_ok=False)
+    assets = root / 'release'
+    assets.mkdir()
+    subprocess.run(['gh', 'release', 'download', TAG, '--repo', REPOSITORY,
+                    '--dir', str(assets)], check=True, timeout=600)
+    for name, expected in ((WHEEL, WHEEL_SHA), (SOURCE_TAR, SOURCE_TAR_SHA),
+                           ('release_manifest.json', MANIFEST_SHA)):
+        if digest(assets / name) != expected:
+            raise RuntimeError('release hash mismatch: ' + name)
+    for line in (assets / 'SHA256SUMS').read_text().splitlines():
+        expected, name = line.split(maxsplit=1)
+        if Path(name).name != name or digest(assets / name) != expected:
+            raise RuntimeError('SHA256SUMS mismatch: ' + name)
+    release = json.loads((assets / 'release_manifest.json').read_text())
+    assert release['git']['commit'] == COMMIT
+    source = root / 'source'
+    source.mkdir()
+    with tarfile.open(assets / SOURCE_TAR) as archive:
+        for member in archive.getmembers():
+            target = (source / member.name).resolve()
+            if not target.is_relative_to(source) or not (member.isdir() or member.isfile()):
+                raise RuntimeError('unsafe source archive member')
+        archive.extractall(source)
+    assert digest(source / 'schemas/SCHEMA_LOCK.json') == SCHEMA_SHA
+    version = subprocess.check_output([str(CPU_CLI), '--version'], text=True, timeout=30).strip()
+    assert version == 'genosarc 1.0.0-rc5', version
+    installed = CPU_CLI.parent / 'python'
+    # Verify that the CPU planner's installed production files equal this downloaded wheel.
+    audit = """import hashlib,importlib.metadata as m,pathlib,zipfile,sys
+assert m.version('genosarc')=='1.0.0rc5'
+with zipfile.ZipFile(sys.argv[1]) as z:
+ for n in z.namelist():
+  if n.startswith('genosarc/') and not n.endswith('/'):
+   p=pathlib.Path(m.distribution('genosarc').locate_file(n))
+   assert p.read_bytes()==z.read(n),n
+print('installed CPU planner matches downloaded wheel')
+"""
+    subprocess.run([str(installed), '-I', '-c', audit, str(assets / WHEEL)], check=True, timeout=60)
+    reports = {}
+    for key, spec in DATASETS.items():
+        started = time.monotonic()
+        out = root / 'plans' / key
+        out.mkdir(parents=True)
+        print('[PREPARE START]', key, spec['path'], flush=True)
+        with (out / 'prepare.log').open('w') as log:
+            subprocess.run([str(CPU_CLI), 'prepare-cluster', '--fasta', str(spec['path']),
+                            '--out-root', str(out), '--chunk-size', '27000000', '--ranks', '60',
+                            '--per-gpu-batch', '320', '--expected-source-sha256', spec['sha256']],
+                           stdout=log, stderr=subprocess.STDOUT, check=True, timeout=1800)
+        plan = json.loads((out / 'chunk_manifest.json').read_text())
+        layout = json.loads((out / 'source_layout.json').read_text())
+        assert plan['source_sha256'] == spec['sha256']
+        assert plan['source_bytes'] == spec['bytes']
+        assert plan['total_sequence_bases'] == spec['bases']
+        assert len(layout['records']) == spec['records']
+        if key == 'hg38':
+            assert {r['name'] for r in layout['records']} == {f'chr{i}' for i in range(1, 23)} | {'chrX', 'chrY', 'chrM'}
+        files = {p.name: digest(p) for p in sorted(out.iterdir()) if p.is_file()}
+        reports[key] = dict(spec, chunks=plan['chunks'],
+                            rank_min_bases=min(plan['worker_estimated_bases']),
+                            rank_max_bases=max(plan['worker_estimated_bases']),
+                            preparation_seconds=time.monotonic()-started,
+                            plan_files_sha256=files, verified=True)
+        write_json(root / 'input_verification.json', reports)
+        print('[PREPARE PASS]', key, 'chunks=', plan['chunks'], flush=True)
+    write_json(root / 'preparation_ready.json', {
+        'complete': True, 'wheel_sha256': WHEEL_SHA, 'code_commit': COMMIT,
+        'manifest_sha256': MANIFEST_SHA, 'datasets': reports,
+        'source_files_modified': False, 'gpu_inference_performed': False,
+    })
+
+
+if __name__ == '__main__':
+    main()

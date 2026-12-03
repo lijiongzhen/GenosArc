@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""Run one independent eight-GPU replicate using only the accepted installed CLI."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import sys
+import threading
+import time
+
+from common import (CLI, COMMIT, HG38, INDEX_SHA, MODEL, MODEL_SHA, OUTPUT, PREPARATION,
+                    REQUIREMENTS, REQUIREMENTS_SHA, SCHEMA_SHA, WHEEL, WHEEL_SHA,
+                    digest, read_json, require_hash, verify_query)
+from supervisor import Supervisor, TaskInterrupted, atomic_json
+from summarize import summarize
+
+
+def request_abort(root, reason):
+    try:
+        with (root/'abort_requested.txt').open('x') as handle:
+            handle.write(reason+'\n')
+    except FileExistsError:
+        pass
+
+
+def pulse(root, stopped):
+    sequence = 0
+    while not stopped.is_set():
+        sequence += 1
+        try:
+            atomic_json(root/'controller_heartbeat.json', {'sequence': sequence,
+                        'host': socket.gethostname(), 'controller_alive': True,
+                        'note': 'Controller liveness only; not evidence of CLI wave progress.'})
+        except BaseException as exc:
+            request_abort(root, f'controller_heartbeat_failed:{exc}')
+            return
+        stopped.wait(10)
+
+
+def check_host(root, label):
+    host = socket.gethostname().lower().rstrip('.')
+    excluded = sorted({s.lower().rstrip('.') for s in
+                       os.environ.get('EXCLUDED_HOSTS', '<HOST>').replace(',', ' ').split()})
+    matched = next((s for s in excluded if host == s or
+                    ('.' not in s and host.split('.')[0] == s) or
+                    ('.' not in host and s.split('.')[0] == host)), None)
+    atomic_json(root/'host_check.json', {'pod': label, 'host': host,
+                'excluded_hosts': excluded, 'admitted': matched is None})
+    if matched:
+        raise RuntimeError(f'excluded_host:{host}:pod={label}')
+    if os.environ.get('WORLD_SIZE', '1') != '1':
+        raise ValueError('Allocate one pod with eight GPUs per replicate, not a 60-rank job')
+
+
+def audit_installation(supervisor, cli):
+    require_hash(WHEEL, WHEEL_SHA)
+    require_hash(REQUIREMENTS, REQUIREMENTS_SHA)
+    python = cli.parent/'python'
+    if not cli.is_file() or not python.exists():
+        raise ValueError(f'installed rc5 CLI/environment is missing: {cli}')
+    code = """import importlib.metadata as m,json,pathlib,sys,zipfile,genosarc
+assert m.version('genosarc')=='1.0.0rc5'
+assert pathlib.Path(genosarc.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve())
+with zipfile.ZipFile(sys.argv[1]) as z:
+ names=[n for n in z.namelist() if n.startswith('genosarc/') and not n.endswith('/')]
+ for n in names:
+  assert pathlib.Path(m.distribution('genosarc').locate_file(n)).read_bytes()==z.read(n),n
+print(json.dumps({'version':m.version('genosarc'),'prefix':sys.prefix,'verified_files':len(names)}))
+"""
+    supervisor.run('installed_package_audit', [python, '-I', '-c', code, WHEEL], timeout=120)
+    supervisor.run('cli_version', [cli, '--version'], timeout=60)
+    if (supervisor.root/'logs/cli_version.log').read_text().strip() != 'genosarc 1.0.0-rc5':
+        raise ValueError('installed CLI version mismatch')
+    runtime = supervisor.root/'runtime.json'
+    supervisor.run('gpu_preflight', [cli, 'check-runtime', '--expected-gpus', '8',
+                   '--requirements', REQUIREMENTS, '--output', runtime], timeout=600)
+    report = read_json(runtime)
+    if (report['torch']['version'] != '2.6.0+metax20251108.683' or
+            len(report['gpus']['names']) != 8 or
+            any('C550' not in name for name in report['gpus']['names'])):
+        raise ValueError('this experiment requires eight MetaX C550 GPUs and the accepted runtime')
+    expected_environment = read_json(HG38/'ranks/rank000/runtime.json')['determinism_environment']
+    if report['determinism_environment'] != expected_environment:
+        raise ValueError('determinism environment differs from the accepted hg38 run')
+
+
+def run_worker(gpu, queries, cli, preparation, root, deadline):
+    local = root/'workers'/f'gpu{gpu}'
+    supervisor = Supervisor(local, total_seconds=max(0, deadline-time.monotonic()),
+                            cancel_file=root/'abort_requested.txt')
+    supervisor.identity = f'{os.environ.get("POD_NAME", os.environ.get("HOSTNAME", "unknown"))} gpu={gpu}'
+    results = []
+    try:
+        for query in sorted(queries, key=lambda q: (-q['estimated_seconds'], q['query_id'])):
+            case = root/'queries'/f'q{query["query_id"]:03d}'
+            case.mkdir(parents=True, exist_ok=False)
+            output, report = case/'extracted.fa', case/'cli_report.json'
+            command = [cli, 'extract-region', '--index', HG38/'whole_genome_coordinate_index.json',
+                       '--region', query['region_1based'], '--coordinates', '1-based-inclusive',
+                       '--model', MODEL, '--output', output, '--report', report,
+                       '--gpu-id', str(gpu), '--dtype', 'bf16', '--line-width', '80']
+            atomic_json(case/'command.json', {'command': list(map(str, command)),
+                        'physical_gpu': gpu, 'query_id': query['query_id'],
+                        'timeout_seconds': query['timeout_seconds'],
+                        'reference_passed_to_cli': False})
+            try:
+                phase = supervisor.run(f'q{query["query_id"]:03d}_extract', command,
+                                       timeout=query['timeout_seconds'])
+                verified = verify_query(query, output, report, preparation/query['reference'])
+                result = {**query, **verified, 'physical_gpu': gpu,
+                          'cli_process_wall_seconds': phase['elapsed_seconds'],
+                          'complete': True, 'process_group_reaped': phase['process_group_reaped']}
+                atomic_json(case/'result.json', result)
+                results.append(result)
+                supervisor.note(f'[QUERY PASS] id={query["query_id"]} region={query["region_1based"]} '
+                                f'wall={phase["elapsed_seconds"]:.1f}s wave={verified["wave_decode_elapsed_sec"]:.1f}s')
+            except BaseException as exc:
+                atomic_json(case/'failure_status.json', {'complete': False,
+                            'query_id': query['query_id'], 'physical_gpu': gpu,
+                            'region': query['region_1based'], 'error': f'{type(exc).__name__}: {exc}'})
+                raise
+    except BaseException as exc:
+        request_abort(root, f'gpu={gpu}: {type(exc).__name__}: {exc}')
+        raise
+    finally:
+        atomic_json(local/'finished.json', {'gpu': gpu, 'complete': len(results) == len(queries),
+                    'completed_queries': len(results), 'assigned_queries': len(queries),
+                    'all_process_groups_reaped': all(r['process_group_reaped'] for r in supervisor.reports)})
+    return results
+
+
+def execute(args, root, supervisor, stopped):
+    label = os.environ.get('POD_NAME') or os.environ.get('HOSTNAME') or socket.gethostname()
+    check_host(root, label)
+    preparation = args.preparation.resolve()
+    ready = read_json(preparation/'preparation_ready.json')
+    if not ready['complete'] or ready['wheel_sha256'] != WHEEL_SHA:
+        raise ValueError('CPU preparation is not complete for the accepted wheel')
+    for name, expected in ready['file_sha256'].items():
+        require_hash(preparation/name, expected)
+    plan = read_json(preparation/'region_queries.json')
+    if len(plan['queries']) != 45 or plan['archive_index_sha256'] != INDEX_SHA:
+        raise ValueError('unexpected query/archive plan')
+    require_hash(HG38/'whole_genome_coordinate_index.json', INDEX_SHA)
+    require_hash(HG38/'SCHEMA_LOCK.json', SCHEMA_SHA)
+    snapshot = root/'launcher_snapshot'
+    snapshot.mkdir()
+    hashes = {}
+    for path in sorted(Path(__file__).parent.iterdir()):
+        if path.suffix in ('.py', '.sh', '.md'):
+            shutil.copy2(path, snapshot/path.name)
+            hashes[path.name] = digest(path)
+    shutil.copy2(preparation/'region_queries.json', root/'region_queries.json')
+    atomic_json(root/'provenance.json', {'replicate': args.replicate, 'host': socket.gethostname(),
+                'pod': label, 'cli': str(args.cli), 'code_commit': COMMIT, 'wheel_sha256': WHEEL_SHA,
+                'model_sha256': MODEL_SHA, 'archive_index_sha256': INDEX_SHA,
+                'plan_sha256': digest(preparation/'region_queries.json'), 'launcher_files': hashes,
+                'archive_root': str(HG38), 'preparation': str(preparation),
+                'legacy_queries_sha256': plan['legacy_queries_sha256']})
+    audit_installation(supervisor, args.cli)
+    supervisor.run('validate_index', [args.cli, 'validate-index', HG38/'whole_genome_coordinate_index.json'], timeout=300)
+    supervisor.run('model_initial_hash', [args.cli, 'fingerprint-model', '--model', MODEL,
+                   '--output', root/'model_provenance.json'], timeout=1800)
+    if read_json(root/'model_provenance.json')['aggregate_sha256'] != MODEL_SHA:
+        raise ValueError('model asset fingerprint mismatch')
+    for archive in plan['archives']:
+        path = HG38/archive['archive']
+        require_hash(path, archive['archive_sha256'])
+        number = archive['chunk_id']
+        report = root/'archive_checks'/f'chunk{number:05d}.json'
+        supervisor.run(f'archive_{number:05d}_structural',
+                       [args.cli, 'verify', '--archive', path, '--structural-only', '--report', report], timeout=120)
+        if read_json(report)['structural']['schema'] != 'genosarc-gfarcb/v2':
+            raise ValueError(f'expected archive v2: {path}')
+    atomic_json(root/'queries_launched.json', {'stage': 'query_execution', 'queries': 45, 'gpus': 8,
+                'note': 'Launch only; progress is evidenced by completed, verified query results.'})
+    deadline = supervisor.deadline
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(run_worker, gpu,
+                   [q for q in plan['queries'] if q['assigned_gpu'] == gpu],
+                   args.cli, preparation, root, deadline) for gpu in range(8)]
+        try:
+            for future in as_completed(futures):
+                future.result()
+        except BaseException as exc:
+            request_abort(root, f'query_matrix_failed:{type(exc).__name__}: {exc}')
+            raise
+    # No archived input is changed by this experiment.
+    for archive in plan['archives']:
+        require_hash(HG38/archive['archive'], archive['archive_sha256'])
+    require_hash(HG38/'whole_genome_coordinate_index.json', INDEX_SHA)
+    supervisor.run('model_final_hash', [args.cli, 'fingerprint-model', '--model', MODEL,
+                   '--output', root/'model_provenance_final.json'], timeout=1800)
+    if read_json(root/'model_provenance_final.json')['aggregate_sha256'] != MODEL_SHA:
+        raise ValueError('model assets changed during the experiment')
+    return summarize([root], output=root)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--replicate', type=int, choices=(1, 2, 3), required=True)
+    parser.add_argument('--out-root', type=Path, default=OUTPUT/'run01')
+    parser.add_argument('--preparation', type=Path, default=PREPARATION)
+    parser.add_argument('--cli', type=Path, default=CLI)
+    args = parser.parse_args()
+    root = args.out_root.resolve()/f'replicate_{args.replicate:02d}'
+    root.parent.mkdir(parents=True, exist_ok=True)
+    root.mkdir(exist_ok=False)
+    args.cli = args.cli.absolute()
+    supervisor = Supervisor(root, total_seconds=int(os.environ.get('TOTAL_TIMEOUT_SECONDS', '36000')),
+                            cancel_file=root/'abort_requested.txt')
+    started_utc = datetime.now(timezone.utc).isoformat()
+    atomic_json(root/'launcher_started.json', {'replicate': args.replicate, 'pid': os.getpid(),
+                'pod': supervisor.identity, 'host': socket.gethostname(), 'started_utc': started_utc})
+    stopped = threading.Event()
+    monitor = threading.Thread(target=pulse, args=(root, stopped), daemon=True)
+    monitor.start()
+    def interrupt(signum, _frame):
+        request_abort(root, f'received_signal:{signum}')
+        raise TaskInterrupted(f'signal {signum}')
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGINT, interrupt)
+    success, error, summary = False, None, None
+    try:
+        supervisor.note(f'[REPLICATE START] replicate={args.replicate} root={root}')
+        summary = execute(args, root, supervisor, stopped)
+        success = summary['complete']
+    except BaseException as exc:
+        error = f'{type(exc).__name__}: {exc}'
+        request_abort(root, error)
+        supervisor.note('[REPLICATE FAIL] '+error)
+    finally:
+        stopped.set()
+        monitor.join(timeout=10)
+    elapsed = time.monotonic()-supervisor.started
+    phases = [read_json(p) for p in root.glob('**/phases/*.json')]
+    cleaned = all(p['process_group_reaped'] for p in phases)
+    if not cleaned:
+        success, error = False, error or 'process_group_cleanup_failed'
+    atomic_json(root/'completion_status.json', {'complete': success, 'error': error,
+                'replicate': args.replicate, 'wheel_sha256': WHEEL_SHA, 'code_commit': COMMIT,
+                'started_utc': started_utc, 'ended_utc': datetime.now(timezone.utc).isoformat(),
+                'wall_seconds': elapsed, 'reservation_gpu_hours_8gpu': elapsed*8/3600,
+                'query_worker_slot_hours': sum(p['elapsed_seconds']/3600 for p in phases if p['phase'].endswith('_extract')),
+                'gpu_hours_note': 'Reservation and worker-slot elapsed times, not GPU utilization integrals; excludes scheduler Pending time.',
+                'phase_count': len(phases), 'all_process_groups_reaped': cleaned})
+    if not success:
+        atomic_json(root/'failure_status.json', {'complete': False, 'error': error})
+    supervisor.note(f'[REPLICATE END] replicate={args.replicate} success={success} wall={elapsed:.1f}s')
+    if success:
+        roots = [root.parent/f'replicate_{n:02d}' for n in (1, 2, 3)]
+        if all((p/'completion_status.json').exists() and read_json(p/'completion_status.json')['complete'] for p in roots):
+            try:
+                summarize(roots, output=root.parent, require_three=True)
+            except Exception as exc:
+                atomic_json(root.parent/'matrix_failure_status.json',
+                            {'complete': False, 'error': f'{type(exc).__name__}: {exc}',
+                             'note': 'Individual replicate statuses are retained; combined matrix rejected.'})
+                supervisor.note(f'[MATRIX SUMMARY FAIL] {exc}')
+                return 1
+    return 0 if success else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

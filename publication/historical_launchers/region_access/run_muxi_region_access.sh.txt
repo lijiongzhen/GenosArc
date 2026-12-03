@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+BASE=<EXPERIMENT_ROOT>
+REPLICATE=${REPLICATE:-${1:-}}
+[[ "${REPLICATE}" =~ ^[123]$ ]] || { echo '[FAIL] Set REPLICATE=1, 2 or 3'; exit 2; }
+OUT_ROOT=${OUT_ROOT:-${BASE}/output/20261113_genosarc_rc5_region_access/run01}
+PREPARATION=${PREPARATION:-${BASE}/output/20261113_genosarc_rc5_region_access/preparation}
+GENOSARC_CLI=${GENOSARC_CLI:-${BASE}/output/20261104_genosarc_rc5_full_genomes/hg38_run01/ranks/rank000/venv/bin/genosarc}
+BASE_PYTHON=${BASE_PYTHON:-python}
+TOTAL_TIMEOUT_SECONDS=${TOTAL_TIMEOUT_SECONDS:-36000}
+[[ "${TOTAL_TIMEOUT_SECONDS}" =~ ^[1-9][0-9]*$ ]] || { echo '[FAIL] Invalid TOTAL_TIMEOUT_SECONDS'; exit 2; }
+echo "[SHELL START] replicate=${REPLICATE} pod=${POD_NAME:-${HOSTNAME:-unknown}} host=$(hostname) pid=$$"
+[[ -f "${PREPARATION}/preparation_ready.json" ]] || { echo '[FAIL] Complete CPU query preparation first'; exit 2; }
+source "${BASE}/output/20261104_genosarc_rc5_full_genomes/preparation/source/cluster/muxi_60x8/muxi_runtime_env.sh"
+unset PYTHONPATH PYTHONHOME GENOSARC_HEARTBEAT_DIR
+export PYTHONUNBUFFERED=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+export TORCH_EXTENSIONS_DIR="${OUT_ROOT}/replicate_0${REPLICATE}/torch_extensions"
+export TOTAL_TIMEOUT_SECONDS
+timeout --signal=TERM --kill-after=5 20 "${BASE_PYTHON}" -c \
+  'import sys; assert sys.version_info[:2] == (3,10), sys.version; print("[BASE PYTHON]",sys.executable,flush=True)'
+exec timeout --signal=TERM --kill-after=45 "$((TOTAL_TIMEOUT_SECONDS+120))" \
+  "${BASE_PYTHON}" -u "${HERE}/run_experiment.py" --replicate "${REPLICATE}" \
+  --out-root "${OUT_ROOT}" --preparation "${PREPARATION}" --cli "${GENOSARC_CLI}"

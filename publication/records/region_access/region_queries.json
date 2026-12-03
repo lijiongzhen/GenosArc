@@ -1,0 +1,1781 @@
+{
+  "format": "genosarc-rc5-region-plan-v1",
+  "seed": 20261021,
+  "queries": [
+    {
+      "query_id": 0,
+      "category": "random_1000",
+      "contig": "chr6",
+      "start0": 47983114,
+      "end0": 47984114,
+      "requested_bases": 1000,
+      "region_1based": "chr6:47983115-47984114",
+      "expected_unit_ids": [
+        1020
+      ],
+      "expected_unit_blocks": [
+        184
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 753664,
+      "estimated_seconds": 1063.75,
+      "expected_access_amplification": 753.664,
+      "timeout_seconds": 3600,
+      "assigned_gpu": 1,
+      "expected_sequence_sha256": "c73325fc8033053fb164a54dcf60f85ed326f427df8b635dc3a110a2c78f4ec7",
+      "reference": "references/q000.seq"
+    },
+    {
+      "query_id": 1,
+      "category": "random_1000",
+      "contig": "chr3",
+      "start0": 37786431,
+      "end0": 37787431,
+      "requested_bases": 1000,
+      "region_1based": "chr3:37786432-37787431",
+      "expected_unit_ids": [
+        477
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 5,
+      "expected_sequence_sha256": "f5e5b8398ebcb7bced86ad2fd16dcf2681ba5476b1b26541a32cdaf6d7e154e0",
+      "reference": "references/q001.seq"
+    },
+    {
+      "query_id": 2,
+      "category": "random_1000",
+      "contig": "chr17",
+      "start0": 20478126,
+      "end0": 20479126,
+      "requested_bases": 1000,
+      "region_1based": "chr17:20478127-20479126",
+      "expected_unit_ids": [
+        2284
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 1,
+      "expected_sequence_sha256": "21a8fc36a0bbf3cf572595ec4753ba02acaed0063857004823e8bfc233e087c7",
+      "reference": "references/q002.seq"
+    },
+    {
+      "query_id": 3,
+      "category": "random_1000",
+      "contig": "chr5",
+      "start0": 31799111,
+      "end0": 31800111,
+      "requested_bases": 1000,
+      "region_1based": "chr5:31799112-31800111",
+      "expected_unit_ids": [
+        840
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 2,
+      "expected_sequence_sha256": "d79303a46ecf501808baa36185eb429ed82856bdb8cfe8a8392a92780ef23615",
+      "reference": "references/q003.seq"
+    },
+    {
+      "query_id": 4,
+      "category": "random_1000",
+      "contig": "chr9",
+      "start0": 14798804,
+      "end0": 14799804,
+      "requested_bases": 1000,
+      "region_1based": "chr9:14798805-14799804",
+      "expected_unit_ids": [
+        1433
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 4,
+      "expected_sequence_sha256": "bcfd8572458f2888f4424c11bcf6d5b370ac7179e8e9f65c179a5cbfec615e1c",
+      "reference": "references/q004.seq"
+    },
+    {
+      "query_id": 5,
+      "category": "random_1000",
+      "contig": "chr14",
+      "start0": 15336447,
+      "end0": 15337447,
+      "requested_bases": 1000,
+      "region_1based": "chr14:15336448-15337447",
+      "expected_unit_ids": [
+        2024
+      ],
+      "expected_unit_blocks": [
+        1
+      ],
+      "expected_unit_kinds": [
+        "serial-prologue"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 16004096,
+      "estimated_seconds": 230.0,
+      "expected_access_amplification": 16004.096,
+      "timeout_seconds": 3600,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "7f28d6752ce8f5050439543a51fd7f24ccdd285f9361021f3c38c426d80b5041",
+      "reference": "references/q005.seq"
+    },
+    {
+      "query_id": 6,
+      "category": "random_1000",
+      "contig": "chr12",
+      "start0": 94785952,
+      "end0": 94786952,
+      "requested_bases": 1000,
+      "region_1based": "chr12:94785953-94786952",
+      "expected_unit_ids": [
+        1884
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "cd8be4cbee0412c3e0176d7671c43ffc0c32531eae79b0116b8551ed2e71bed1",
+      "reference": "references/q006.seq"
+    },
+    {
+      "query_id": 7,
+      "category": "random_1000",
+      "contig": "chr2",
+      "start0": 13444223,
+      "end0": 13445223,
+      "requested_bases": 1000,
+      "region_1based": "chr2:13444224-13445223",
+      "expected_unit_ids": [
+        229
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 6,
+      "expected_sequence_sha256": "59f9ea99c8b9f1c86bf85291ddc1d9203baa3a2583b6a8d4caf05ed03cd9a610",
+      "reference": "references/q007.seq"
+    },
+    {
+      "query_id": 8,
+      "category": "random_1000",
+      "contig": "chr10",
+      "start0": 98626528,
+      "end0": 98627528,
+      "requested_bases": 1000,
+      "region_1based": "chr10:98626529-98627528",
+      "expected_unit_ids": [
+        1628
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 3,
+      "expected_sequence_sha256": "4b9a7b5e6eecec8ad9009d24060206a27609ef622646abdd4ee7c95cb3f4c0c7",
+      "reference": "references/q008.seq"
+    },
+    {
+      "query_id": 9,
+      "category": "random_1000",
+      "contig": "chrY",
+      "start0": 16991939,
+      "end0": 16992939,
+      "requested_bases": 1000,
+      "region_1based": "chrY:16991940-16992939",
+      "expected_unit_ids": [
+        2778
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1310.72,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 0,
+      "expected_sequence_sha256": "471fcb4eea56d34472ce3922affd2f6bdf3635e426e541d424d4d92bfcf16fec",
+      "reference": "references/q009.seq"
+    },
+    {
+      "query_id": 10,
+      "category": "random_100000",
+      "contig": "chr22",
+      "start0": 11419202,
+      "end0": 11519202,
+      "requested_bases": 100000,
+      "region_1based": "chr22:11419203-11519202",
+      "expected_unit_ids": [
+        2580
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1860720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 18.6072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 5,
+      "expected_sequence_sha256": "c6445b89a1c360aa6718cbbdd68fc33c6b5957a86d438edbb04898793c1ae8fb",
+      "reference": "references/q010.seq"
+    },
+    {
+      "query_id": 11,
+      "category": "random_100000",
+      "contig": "chr4",
+      "start0": 96060620,
+      "end0": 96160620,
+      "requested_bases": 100000,
+      "region_1based": "chr4:96060621-96160620",
+      "expected_unit_ids": [
+        714
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 13.1072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 1,
+      "expected_sequence_sha256": "1168b92dc677d6ca7280d682328a3438bda0c5e632c1d85b085eacce63c8734e",
+      "reference": "references/q011.seq"
+    },
+    {
+      "query_id": 12,
+      "category": "random_100000",
+      "contig": "chr21",
+      "start0": 857432,
+      "end0": 957432,
+      "requested_bases": 100000,
+      "region_1based": "chr21:857433-957432",
+      "expected_unit_ids": [
+        2545
+      ],
+      "expected_unit_blocks": [
+        1
+      ],
+      "expected_unit_kinds": [
+        "serial-prologue"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 5014096,
+      "estimated_seconds": 230.0,
+      "expected_access_amplification": 50.14096,
+      "timeout_seconds": 3600,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "ac590346e57a320f0bbec2e1305f074ef67188f4df6461c784f5e07f21e048d5",
+      "reference": "references/q012.seq"
+    },
+    {
+      "query_id": 13,
+      "category": "random_100000",
+      "contig": "chr15",
+      "start0": 78908675,
+      "end0": 79008675,
+      "requested_bases": 100000,
+      "region_1based": "chr15:78908676-79008675",
+      "expected_unit_ids": [
+        2172
+      ],
+      "expected_unit_blocks": [
+        184
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 753664,
+      "estimated_seconds": 1063.75,
+      "expected_access_amplification": 7.53664,
+      "timeout_seconds": 3600,
+      "assigned_gpu": 2,
+      "expected_sequence_sha256": "39653e8a1a6012c1797f2cd9943bf45ee4f09298eb4c5ad45f1c9df28c0555c4",
+      "reference": "references/q013.seq"
+    },
+    {
+      "query_id": 14,
+      "category": "random_100000",
+      "contig": "chr7",
+      "start0": 149896595,
+      "end0": 149996595,
+      "requested_bases": 100000,
+      "region_1based": "chr7:149896596-149996595",
+      "expected_unit_ids": [
+        1274
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 13.1072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 2,
+      "expected_sequence_sha256": "47f77e92bd5551841d47f44a3787be5be7d058650df197ace1cdb624fae3e795",
+      "reference": "references/q014.seq"
+    },
+    {
+      "query_id": 15,
+      "category": "random_100000",
+      "contig": "chr16",
+      "start0": 49138132,
+      "end0": 49238132,
+      "requested_bases": 100000,
+      "region_1based": "chr16:49138133-49238132",
+      "expected_unit_ids": [
+        2229
+      ],
+      "expected_unit_blocks": [
+        249
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1019904,
+      "estimated_seconds": 1317.65625,
+      "expected_access_amplification": 10.19904,
+      "timeout_seconds": 3600,
+      "assigned_gpu": 5,
+      "expected_sequence_sha256": "d780e3dba4552ec233d955aff39b596805699c5b16e262a51514a34de6db6dd4",
+      "reference": "references/q015.seq"
+    },
+    {
+      "query_id": 16,
+      "category": "random_100000",
+      "contig": "chr8",
+      "start0": 75088324,
+      "end0": 75188324,
+      "requested_bases": 100000,
+      "region_1based": "chr8:75088325-75188324",
+      "expected_unit_ids": [
+        1354
+      ],
+      "expected_unit_blocks": [
+        184
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 753664,
+      "estimated_seconds": 1063.75,
+      "expected_access_amplification": 7.53664,
+      "timeout_seconds": 3600,
+      "assigned_gpu": 4,
+      "expected_sequence_sha256": "deab45c1aebe04f41488a8289496cafdf3ccc71e24f822355ff81ee4bdb953de",
+      "reference": "references/q016.seq"
+    },
+    {
+      "query_id": 17,
+      "category": "random_100000",
+      "contig": "chr11",
+      "start0": 28424390,
+      "end0": 28524390,
+      "requested_bases": 100000,
+      "region_1based": "chr11:28424391-28524390",
+      "expected_unit_ids": [
+        1691
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 13.1072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 4,
+      "expected_sequence_sha256": "1b38ee9a749ee37e1164f4f85b530b970daa9e3fa1a80831c5a4216990643ef3",
+      "reference": "references/q017.seq"
+    },
+    {
+      "query_id": 18,
+      "category": "random_100000",
+      "contig": "chr20",
+      "start0": 10224200,
+      "end0": 10324200,
+      "requested_bases": 100000,
+      "region_1based": "chr20:10224201-10324200",
+      "expected_unit_ids": [
+        2494
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 13.1072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "200957c33294d0c0cf812d63f1821a223d06efda52c395826af9816c1e32e209",
+      "reference": "references/q018.seq"
+    },
+    {
+      "query_id": 19,
+      "category": "random_100000",
+      "contig": "chrX",
+      "start0": 27741341,
+      "end0": 27841341,
+      "requested_bases": 100000,
+      "region_1based": "chrX:27741342-27841341",
+      "expected_unit_ids": [
+        2647
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 13.1072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 6,
+      "expected_sequence_sha256": "8ed1b05916796e75e737ddd63655120afa7bf116d5585fdc6a51530976b4c9ed",
+      "reference": "references/q019.seq"
+    },
+    {
+      "query_id": 20,
+      "category": "random_1000000",
+      "contig": "chr1",
+      "start0": 81357181,
+      "end0": 82357181,
+      "requested_bases": 1000000,
+      "region_1based": "chr1:81357182-82357181",
+      "expected_unit_ids": [
+        76,
+        77
+      ],
+      "expected_unit_blocks": [
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 2621440,
+      "estimated_seconds": 3100.0,
+      "expected_access_amplification": 2.62144,
+      "timeout_seconds": 6480,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "5a026f578dbb9415bd5d18c3da3925fd310bc119b4c4ad7b7a84d8138384a30a",
+      "reference": "references/q020.seq"
+    },
+    {
+      "query_id": 21,
+      "category": "random_1000000",
+      "contig": "chr19",
+      "start0": 54079589,
+      "end0": 55079589,
+      "requested_bases": 1000000,
+      "region_1based": "chr19:54079590-55079589",
+      "expected_unit_ids": [
+        2478,
+        2479
+      ],
+      "expected_unit_blocks": [
+        141,
+        141
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 1155072,
+      "estimated_seconds": 1641.0,
+      "expected_access_amplification": 1.155072,
+      "timeout_seconds": 3854,
+      "assigned_gpu": 3,
+      "expected_sequence_sha256": "ba4c280954fdc7f4340094aa80f018efdbb4af8447669aa975085510803e48cb",
+      "reference": "references/q021.seq"
+    },
+    {
+      "query_id": 22,
+      "category": "random_1000000",
+      "contig": "chr13",
+      "start0": 61876027,
+      "end0": 62876027,
+      "requested_bases": 1000000,
+      "region_1based": "chr13:61876028-62876027",
+      "expected_unit_ids": [
+        1972
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1.31072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 3,
+      "expected_sequence_sha256": "5e9fca9d6c329cb2b1411ddf67477368967bffcd4953c7230a5efac8e1816ba9",
+      "reference": "references/q022.seq"
+    },
+    {
+      "query_id": 23,
+      "category": "random_1000000",
+      "contig": "chr18",
+      "start0": 11532305,
+      "end0": 12532305,
+      "requested_bases": 1000000,
+      "region_1based": "chr18:11532306-12532305",
+      "expected_unit_ids": [
+        2361,
+        2362
+      ],
+      "expected_unit_blocks": [
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 2621440,
+      "estimated_seconds": 3100.0,
+      "expected_access_amplification": 2.62144,
+      "timeout_seconds": 6480,
+      "assigned_gpu": 5,
+      "expected_sequence_sha256": "3b3801c5db7a14edb552ad3281a6d2749daa88a9f47ff909f1878cb7bddddf57",
+      "reference": "references/q023.seq"
+    },
+    {
+      "query_id": 24,
+      "category": "random_1000000",
+      "contig": "chr6",
+      "start0": 27061995,
+      "end0": 28061995,
+      "requested_bases": 1000000,
+      "region_1based": "chr6:27061996-28061995",
+      "expected_unit_ids": [
+        1004
+      ],
+      "expected_unit_blocks": [
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave"
+      ],
+      "expected_access_units": 1,
+      "expected_decoded_reference_bases": 1310720,
+      "estimated_seconds": 1595.0,
+      "expected_access_amplification": 1.31072,
+      "timeout_seconds": 3771,
+      "assigned_gpu": 0,
+      "expected_sequence_sha256": "934739d7e9dc47384546b1bc0e3f3e0e3330174bb17ee1ab4c0ae4e499c04740",
+      "reference": "references/q024.seq"
+    },
+    {
+      "query_id": 25,
+      "category": "random_1000000",
+      "contig": "chr3",
+      "start0": 151396810,
+      "end0": 152396810,
+      "requested_bases": 1000000,
+      "region_1based": "chr3:151396811-152396810",
+      "expected_unit_ids": [
+        581,
+        582
+      ],
+      "expected_unit_blocks": [
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 2621440,
+      "estimated_seconds": 3100.0,
+      "expected_access_amplification": 2.62144,
+      "timeout_seconds": 6480,
+      "assigned_gpu": 6,
+      "expected_sequence_sha256": "639439a4fb824016fda1300c9c257d41e1b41b4277d448ccd0336e1f2eff7149",
+      "reference": "references/q025.seq"
+    },
+    {
+      "query_id": 26,
+      "category": "random_1000000",
+      "contig": "chr17",
+      "start0": 28918129,
+      "end0": 29918129,
+      "requested_bases": 1000000,
+      "region_1based": "chr17:28918130-29918129",
+      "expected_unit_ids": [
+        2295,
+        2296
+      ],
+      "expected_unit_blocks": [
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 2621440,
+      "estimated_seconds": 3100.0,
+      "expected_access_amplification": 2.62144,
+      "timeout_seconds": 6480,
+      "assigned_gpu": 4,
+      "expected_sequence_sha256": "e29d5275a005e83adeb560a55ab33ac038e5577b3766809cb6b0b510ba0605b3",
+      "reference": "references/q026.seq"
+    },
+    {
+      "query_id": 27,
+      "category": "random_1000000",
+      "contig": "chr5",
+      "start0": 152397822,
+      "end0": 153397822,
+      "requested_bases": 1000000,
+      "region_1based": "chr5:152397823-153397822",
+      "expected_unit_ids": [
+        950,
+        951
+      ],
+      "expected_unit_blocks": [
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 2621440,
+      "estimated_seconds": 3100.0,
+      "expected_access_amplification": 2.62144,
+      "timeout_seconds": 6480,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "dd67cc87f2267093b77a968748c177e87e4440191cf16263298333236cd74857",
+      "reference": "references/q027.seq"
+    },
+    {
+      "query_id": 28,
+      "category": "random_1000000",
+      "contig": "chr9",
+      "start0": 106421504,
+      "end0": 107421504,
+      "requested_bases": 1000000,
+      "region_1based": "chr9:106421505-107421504",
+      "expected_unit_ids": [
+        1502,
+        1503,
+        1504
+      ],
+      "expected_unit_blocks": [
+        184,
+        184,
+        183
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 3,
+      "expected_decoded_reference_bases": 2256061,
+      "estimated_seconds": 3007.34375,
+      "expected_access_amplification": 2.256061,
+      "timeout_seconds": 6314,
+      "assigned_gpu": 4,
+      "expected_sequence_sha256": "26b058c5a62810accc308d8748e726685fe48ceb66c186d15a40dee5d7a69584",
+      "reference": "references/q028.seq"
+    },
+    {
+      "query_id": 29,
+      "category": "random_1000000",
+      "contig": "chr14",
+      "start0": 86021650,
+      "end0": 87021650,
+      "requested_bases": 1000000,
+      "region_1based": "chr14:86021651-87021650",
+      "expected_unit_ids": [
+        2095,
+        2096
+      ],
+      "expected_unit_blocks": [
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 2621440,
+      "estimated_seconds": 3100.0,
+      "expected_access_amplification": 2.62144,
+      "timeout_seconds": 6480,
+      "assigned_gpu": 5,
+      "expected_sequence_sha256": "d0a2c7350b0940dfa6b8351ea3862460fd6ee2881a8cad0dc6d1c8b1e5b0756f",
+      "reference": "references/q029.seq"
+    },
+    {
+      "query_id": 30,
+      "category": "random_2000000",
+      "contig": "chr12",
+      "start0": 12767061,
+      "end0": 14767061,
+      "requested_bases": 2000000,
+      "region_1based": "chr12:12767062-14767061",
+      "expected_unit_ids": [
+        1808,
+        1809,
+        1810
+      ],
+      "expected_unit_blocks": [
+        320,
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 3,
+      "expected_decoded_reference_bases": 3932160,
+      "estimated_seconds": 4605.0,
+      "expected_access_amplification": 1.96608,
+      "timeout_seconds": 9189,
+      "assigned_gpu": 5,
+      "expected_sequence_sha256": "dac5885e80c118ad75919e1ec99809ea24232da090743f97ec9d0d5ef8e4b87d",
+      "reference": "references/q030.seq"
+    },
+    {
+      "query_id": 31,
+      "category": "random_2000000",
+      "contig": "chr2",
+      "start0": 216780961,
+      "end0": 218780961,
+      "requested_bases": 2000000,
+      "region_1based": "chr2:216780962-218780961",
+      "expected_unit_ids": [
+        419,
+        420,
+        421
+      ],
+      "expected_unit_blocks": [
+        320,
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 3,
+      "expected_decoded_reference_bases": 3932160,
+      "estimated_seconds": 4605.0,
+      "expected_access_amplification": 1.96608,
+      "timeout_seconds": 9189,
+      "assigned_gpu": 6,
+      "expected_sequence_sha256": "6664569d0ef123a1e5e962cfe74e140b2cb7036bc49ef6d72478aaa6d5ec6b10",
+      "reference": "references/q031.seq"
+    },
+    {
+      "query_id": 32,
+      "category": "random_2000000",
+      "contig": "chr10",
+      "start0": 130220404,
+      "end0": 132220404,
+      "requested_bases": 2000000,
+      "region_1based": "chr10:130220405-132220404",
+      "expected_unit_ids": [
+        1658,
+        1659,
+        1660,
+        1661
+      ],
+      "expected_unit_blocks": [
+        146,
+        145,
+        145,
+        145
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 4,
+      "expected_decoded_reference_bases": 2379882,
+      "estimated_seconds": 3285.5,
+      "expected_access_amplification": 1.189941,
+      "timeout_seconds": 6814,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "634456b0ef39d0bc72db90de4b016f8df9f8691f70e46f75c71106a40ad2f9de",
+      "reference": "references/q032.seq"
+    },
+    {
+      "query_id": 33,
+      "category": "random_2000000",
+      "contig": "chrY",
+      "start0": 25690325,
+      "end0": 27690325,
+      "requested_bases": 2000000,
+      "region_1based": "chrY:25690326-27690325",
+      "expected_unit_ids": [
+        2788,
+        2789,
+        2790
+      ],
+      "expected_unit_blocks": [
+        151,
+        151,
+        0
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "side-only"
+      ],
+      "expected_access_units": 3,
+      "expected_decoded_reference_bases": 28561036,
+      "estimated_seconds": 1751.0,
+      "expected_access_amplification": 14.280518,
+      "timeout_seconds": 4052,
+      "assigned_gpu": 4,
+      "expected_sequence_sha256": "579b194647824fd4487caa9a0635d3e7451e7ae118ba83707ee462d32f340592",
+      "reference": "references/q033.seq"
+    },
+    {
+      "query_id": 34,
+      "category": "random_2000000",
+      "contig": "chr22",
+      "start0": 28443887,
+      "end0": 30443887,
+      "requested_bases": 2000000,
+      "region_1based": "chr22:28443888-30443887",
+      "expected_unit_ids": [
+        2598,
+        2599
+      ],
+      "expected_unit_blocks": [
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 2621440,
+      "estimated_seconds": 3100.0,
+      "expected_access_amplification": 1.31072,
+      "timeout_seconds": 6480,
+      "assigned_gpu": 6,
+      "expected_sequence_sha256": "f161097688b15f6dfe372a566f7dfd8f85d9461327b06187eb20b64ccfb1b263",
+      "reference": "references/q034.seq"
+    },
+    {
+      "query_id": 35,
+      "category": "random_10000000",
+      "contig": "chr4",
+      "start0": 54642531,
+      "end0": 64642531,
+      "requested_bases": 10000000,
+      "region_1based": "chr4:54642532-64642531",
+      "expected_unit_ids": [
+        678,
+        679,
+        680,
+        681,
+        682,
+        683,
+        684,
+        685,
+        686
+      ],
+      "expected_unit_blocks": [
+        320,
+        320,
+        320,
+        320,
+        320,
+        320,
+        320,
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 9,
+      "expected_decoded_reference_bases": 11839068,
+      "estimated_seconds": 13635.0,
+      "expected_access_amplification": 1.1839068,
+      "timeout_seconds": 25443,
+      "assigned_gpu": 1,
+      "expected_sequence_sha256": "3afa51acfe2c89bb2e4ea7164a96e76bb52d704a1b82b3766bb2feea16f04dcf",
+      "reference": "references/q035.seq"
+    },
+    {
+      "query_id": 36,
+      "category": "random_10000000",
+      "contig": "chr21",
+      "start0": 1015736,
+      "end0": 11015736,
+      "requested_bases": 10000000,
+      "region_1based": "chr21:1015737-11015736",
+      "expected_unit_ids": [
+        2545,
+        2546,
+        2547,
+        2548,
+        2549
+      ],
+      "expected_unit_blocks": [
+        1,
+        320,
+        320,
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "serial-prologue",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 5,
+      "expected_decoded_reference_bases": 11757777,
+      "estimated_seconds": 6250.0,
+      "expected_access_amplification": 1.1757777,
+      "timeout_seconds": 12150,
+      "assigned_gpu": 4,
+      "expected_sequence_sha256": "4a331cd51d02cf61b078204eecbd8f6a27d0634a4dc20570afe327f217068d10",
+      "reference": "references/q036.seq"
+    },
+    {
+      "query_id": 37,
+      "category": "random_10000000",
+      "contig": "chr15",
+      "start0": 21049415,
+      "end0": 31049415,
+      "requested_bases": 10000000,
+      "region_1based": "chr15:21049416-31049415",
+      "expected_unit_ids": [
+        2120,
+        2121,
+        2122,
+        2123,
+        2124,
+        2125,
+        2126,
+        2127,
+        2128,
+        2129
+      ],
+      "expected_unit_blocks": [
+        296,
+        296,
+        296,
+        296,
+        296,
+        1,
+        320,
+        320,
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "serial-prologue",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 10,
+      "expected_decoded_reference_bases": 11506182,
+      "estimated_seconds": 13306.25,
+      "expected_access_amplification": 1.1506182,
+      "timeout_seconds": 24852,
+      "assigned_gpu": 3,
+      "expected_sequence_sha256": "ab8d61491818e3f1a32b52a2f4417de9df54a8ff67be2e50aa60ddbb08ac2dc7",
+      "reference": "references/q037.seq"
+    },
+    {
+      "query_id": 38,
+      "category": "random_10000000",
+      "contig": "chr7",
+      "start0": 88305936,
+      "end0": 98305936,
+      "requested_bases": 10000000,
+      "region_1based": "chr7:88305937-98305936",
+      "expected_unit_ids": [
+        1218,
+        1219,
+        1220,
+        1221,
+        1222,
+        1223,
+        1224,
+        1225,
+        1226
+      ],
+      "expected_unit_blocks": [
+        320,
+        320,
+        320,
+        320,
+        320,
+        320,
+        320,
+        320,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 9,
+      "expected_decoded_reference_bases": 11796480,
+      "estimated_seconds": 13635.0,
+      "expected_access_amplification": 1.179648,
+      "timeout_seconds": 25443,
+      "assigned_gpu": 2,
+      "expected_sequence_sha256": "c3c28e12322197d897fa6769bc364797a87a4ad79248f99e9e636ebadceb4675",
+      "reference": "references/q038.seq"
+    },
+    {
+      "query_id": 39,
+      "category": "random_10000000",
+      "contig": "chr16",
+      "start0": 74723660,
+      "end0": 84723660,
+      "requested_bases": 10000000,
+      "region_1based": "chr16:74723661-84723660",
+      "expected_unit_ids": [
+        2250,
+        2251,
+        2252,
+        2253,
+        2254,
+        2255,
+        2256,
+        2257,
+        2258,
+        2259,
+        2260,
+        2261,
+        2262,
+        2263
+      ],
+      "expected_unit_blocks": [
+        320,
+        184,
+        184,
+        184,
+        184,
+        184,
+        184,
+        184,
+        183,
+        1,
+        282,
+        282,
+        282,
+        282
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "serial-prologue",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 14,
+      "expected_decoded_reference_bases": 11959488,
+      "estimated_seconds": 14947.34375,
+      "expected_access_amplification": 1.1959488,
+      "timeout_seconds": 27806,
+      "assigned_gpu": 0,
+      "expected_sequence_sha256": "1643b250b361a6a873cb11f6bfe9876f30331d7328e61c5c88afad4c084f825a",
+      "reference": "references/q039.seq"
+    },
+    {
+      "query_id": 40,
+      "category": "contig_start",
+      "contig": "chr1",
+      "start0": 0,
+      "end0": 1000000,
+      "requested_bases": 1000000,
+      "region_1based": "chr1:1-1000000",
+      "expected_unit_ids": [
+        0,
+        1
+      ],
+      "expected_unit_blocks": [
+        1,
+        320
+      ],
+      "expected_unit_kinds": [
+        "serial-prologue",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 1474816,
+      "estimated_seconds": 1735.0,
+      "expected_access_amplification": 1.474816,
+      "timeout_seconds": 4023,
+      "assigned_gpu": 6,
+      "expected_sequence_sha256": "2a24e79eb66960e6efef50adb0788ea51927dd4e6308aea1698cb2c7837a51a2",
+      "reference": "references/q040.seq"
+    },
+    {
+      "query_id": 41,
+      "category": "contig_end",
+      "contig": "chr1",
+      "start0": 247956422,
+      "end0": 248956422,
+      "requested_bases": 1000000,
+      "region_1based": "chr1:247956423-248956422",
+      "expected_unit_ids": [
+        216,
+        217
+      ],
+      "expected_unit_blocks": [
+        181,
+        181
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 2,
+      "expected_decoded_reference_bases": 1491782,
+      "estimated_seconds": 2014.0625,
+      "expected_access_amplification": 1.491782,
+      "timeout_seconds": 4526,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "e7e61b6a8c2cc4d175faa1367ebe428559b2e0e9d147510a103aa162c520ff4f",
+      "reference": "references/q041.seq"
+    },
+    {
+      "query_id": 42,
+      "category": "chunk_boundary",
+      "contig": "chr2",
+      "start0": 26500000,
+      "end0": 27500000,
+      "requested_bases": 1000000,
+      "region_1based": "chr2:26500001-27500000",
+      "expected_unit_ids": [
+        242,
+        243,
+        244
+      ],
+      "expected_unit_blocks": [
+        183,
+        1,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "serial-prologue",
+        "anchored-wave"
+      ],
+      "expected_access_units": 3,
+      "expected_decoded_reference_bases": 2060743,
+      "estimated_seconds": 2704.84375,
+      "expected_access_amplification": 2.060743,
+      "timeout_seconds": 5769,
+      "assigned_gpu": 7,
+      "expected_sequence_sha256": "9af57596e420e946704768d48dae11e97bdd2293718bb315bccf040fb6e45992",
+      "reference": "references/q042.seq"
+    },
+    {
+      "query_id": 43,
+      "category": "chunk_boundary",
+      "contig": "chrX",
+      "start0": 26500000,
+      "end0": 27500000,
+      "requested_bases": 1000000,
+      "region_1based": "chrX:26500001-27500000",
+      "expected_unit_ids": [
+        2645,
+        2646,
+        2647
+      ],
+      "expected_unit_blocks": [
+        173,
+        1,
+        320
+      ],
+      "expected_unit_kinds": [
+        "anchored-wave",
+        "serial-prologue",
+        "anchored-wave"
+      ],
+      "expected_access_units": 3,
+      "expected_decoded_reference_bases": 2022064,
+      "estimated_seconds": 2665.78125,
+      "expected_access_amplification": 2.022064,
+      "timeout_seconds": 5699,
+      "assigned_gpu": 5,
+      "expected_sequence_sha256": "5d0f388ade59e2b7f346df5707771e417b6c6530fe54663b4541e77259522a6d",
+      "reference": "references/q043.seq"
+    },
+    {
+      "query_id": 44,
+      "category": "short_contig_end",
+      "contig": "chrY",
+      "start0": 56227415,
+      "end0": 57227415,
+      "requested_bases": 1000000,
+      "region_1based": "chrY:56227416-57227415",
+      "expected_unit_ids": [
+        2791,
+        2792,
+        2793,
+        2794,
+        2795,
+        2796,
+        2797,
+        2798,
+        2799
+      ],
+      "expected_unit_blocks": [
+        1,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15
+      ],
+      "expected_unit_kinds": [
+        "serial-prologue",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave",
+        "anchored-wave"
+      ],
+      "expected_access_units": 9,
+      "expected_decoded_reference_bases": 3227415,
+      "estimated_seconds": 2150.0,
+      "expected_access_amplification": 3.227415,
+      "timeout_seconds": 4770,
+      "assigned_gpu": 6,
+      "expected_sequence_sha256": "afad4a61894b7f70ed342ea91893ffd038a5c2e05e7abcad46db836c3b44609f",
+      "reference": "references/q044.seq"
+    }
+  ],
+  "archive_index": "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/hg38_run01/whole_genome_coordinate_index.json",
+  "archive_index_sha256": "1faa933e4ecfe1d9ab41b878004807e97c0b9a9142e4cb8981d09a3f224d96b4",
+  "source_sha256": "ed20dceeb315cffa2bc3de050d846eceefc552451fef741f0dd95b0149d10fce",
+  "source_sequence_index_sha256": "e71e4d945afc018ea2742dba29a96fcb026f741d115f088554f7bb93c4a0dcfa",
+  "legacy_queries_sha256": "e4e7cf7dde257577eca7dd5ce03d6fa56e081dcb7ab19b943d3472646ddbe2b1",
+  "wheel_sha256": "d3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4",
+  "archives": [
+    {
+      "archive": "cases/chunk00000/sample.gfarcb",
+      "archive_sha256": "d964c2acdb36ff3db4fa55f67267be74c50f99861e9fd90e66d9df6fddf72912",
+      "chunk_id": 0,
+      "contig": "chr1",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00003/sample.gfarcb",
+      "archive_sha256": "304f5e50f50117cfb50bcc3261691ab8480646a416b5de1ba1310a045cad8e60",
+      "chunk_id": 3,
+      "contig": "chr1",
+      "end0": 108000000,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00009/sample.gfarcb",
+      "archive_sha256": "c49eb44a0ea55e8b288c1dca072321a2711951fd6c02d95f967b8b644e1c57c3",
+      "chunk_id": 9,
+      "contig": "chr1",
+      "end0": 248956422,
+      "start0": 243000000
+    },
+    {
+      "archive": "cases/chunk00010/sample.gfarcb",
+      "archive_sha256": "c66122909a0b109a6ec98bbf9b17eb83755c2d630f80f5872718c0ce6ac48913",
+      "chunk_id": 10,
+      "contig": "chr2",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00011/sample.gfarcb",
+      "archive_sha256": "210363dc2e052a12b1deb911bd6ad4849a83d1241bd6561a67f72133a98bcb2d",
+      "chunk_id": 11,
+      "contig": "chr2",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00018/sample.gfarcb",
+      "archive_sha256": "ee88f20cf80b210de812a446967ee27eb4009eeaa4092b2b7a0345f5f5e2a2a3",
+      "chunk_id": 18,
+      "contig": "chr2",
+      "end0": 242193529,
+      "start0": 216000000
+    },
+    {
+      "archive": "cases/chunk00020/sample.gfarcb",
+      "archive_sha256": "56920dfa190d7ec5d8c8a7142d9698627d685ea60ac9b83f441d00abaf2e615a",
+      "chunk_id": 20,
+      "contig": "chr3",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00024/sample.gfarcb",
+      "archive_sha256": "6f593e3a3a39c0a907efb68b7085b90ff9d9317850ad45348ead7c8a82e39abe",
+      "chunk_id": 24,
+      "contig": "chr3",
+      "end0": 162000000,
+      "start0": 135000000
+    },
+    {
+      "archive": "cases/chunk00029/sample.gfarcb",
+      "archive_sha256": "e0bd7dc49fda6310ff677375aa0be3199bcb495c5c8b830be067d2bf5e875c61",
+      "chunk_id": 29,
+      "contig": "chr4",
+      "end0": 81000000,
+      "start0": 54000000
+    },
+    {
+      "archive": "cases/chunk00030/sample.gfarcb",
+      "archive_sha256": "5f349eb491f4b3abacfc4beb32d2a738e4cf70b61960fa60a42f906f4de53083",
+      "chunk_id": 30,
+      "contig": "chr4",
+      "end0": 108000000,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00036/sample.gfarcb",
+      "archive_sha256": "f9c3abf6876da3a692117a327bb3967448f0035e4f4675ceb9c6fe9619aee8ac",
+      "chunk_id": 36,
+      "contig": "chr5",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00040/sample.gfarcb",
+      "archive_sha256": "96c28333c7d5c2e0f2b3b50a698a65852c8c127d579903621cf5637105ccfc17",
+      "chunk_id": 40,
+      "contig": "chr5",
+      "end0": 162000000,
+      "start0": 135000000
+    },
+    {
+      "archive": "cases/chunk00043/sample.gfarcb",
+      "archive_sha256": "e87dfe95e2564a57c41afef761fac4eb0ce881ee4403e8ef07a50273834cf029",
+      "chunk_id": 43,
+      "contig": "chr6",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00052/sample.gfarcb",
+      "archive_sha256": "9482f031c6af98367126ac1001f7562ef662733a117e414e066433c8c65a15d7",
+      "chunk_id": 52,
+      "contig": "chr7",
+      "end0": 108000000,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00054/sample.gfarcb",
+      "archive_sha256": "cceff5c4a4ced8684af51421906616e2414ec9addb60e9c21803658c54767a7c",
+      "chunk_id": 54,
+      "contig": "chr7",
+      "end0": 159345973,
+      "start0": 135000000
+    },
+    {
+      "archive": "cases/chunk00057/sample.gfarcb",
+      "archive_sha256": "9a6c7228c50b2204e67dbd43bfa7808116f15bf8bc4280d562162ed7a5aaa550",
+      "chunk_id": 57,
+      "contig": "chr8",
+      "end0": 81000000,
+      "start0": 54000000
+    },
+    {
+      "archive": "cases/chunk00061/sample.gfarcb",
+      "archive_sha256": "7de0e4320b02259b7294d30a3ed9c82ba7c25a7c1ce6460dd0b3a50bb7a0a8b1",
+      "chunk_id": 61,
+      "contig": "chr9",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00064/sample.gfarcb",
+      "archive_sha256": "100cc2494c45e2ef990289df1d94e1aa594bcbd40771154333952d2d64e64002",
+      "chunk_id": 64,
+      "contig": "chr9",
+      "end0": 108000000,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00070/sample.gfarcb",
+      "archive_sha256": "54e69f4e5a8139debe8352416888eff115eb1b9474c3584206b8e5626b53acb9",
+      "chunk_id": 70,
+      "contig": "chr10",
+      "end0": 108000000,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00071/sample.gfarcb",
+      "archive_sha256": "898dcac320f45db49fcc701bdc96973f38b841ab7e11707f33dfe3146be34248",
+      "chunk_id": 71,
+      "contig": "chr10",
+      "end0": 133797422,
+      "start0": 108000000
+    },
+    {
+      "archive": "cases/chunk00073/sample.gfarcb",
+      "archive_sha256": "a3e6d5de7ab45ad73878e92eff0eeaee4196caa4124993ce0ab3b0fa89bc73d3",
+      "chunk_id": 73,
+      "contig": "chr11",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00078/sample.gfarcb",
+      "archive_sha256": "f5e8c2d5225d8dd3e4299a2741b657869a9616371cb238a3d27686d7e026fb59",
+      "chunk_id": 78,
+      "contig": "chr12",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00081/sample.gfarcb",
+      "archive_sha256": "eabcb4f0310c62ee3ca703d2ce70de61f10c5ba9ba08d24205c3df21be49a2f0",
+      "chunk_id": 81,
+      "contig": "chr12",
+      "end0": 108000000,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00085/sample.gfarcb",
+      "archive_sha256": "83295bc429a57bc5cada681dfffc9b29657cd3705641d7957397e23b6196aa99",
+      "chunk_id": 85,
+      "contig": "chr13",
+      "end0": 81000000,
+      "start0": 54000000
+    },
+    {
+      "archive": "cases/chunk00088/sample.gfarcb",
+      "archive_sha256": "7cad9ec1474cf463529400d2c72baf7241fccb81336d3fa36f6058f23b23244b",
+      "chunk_id": 88,
+      "contig": "chr14",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00091/sample.gfarcb",
+      "archive_sha256": "024afa668a510efeffaf506e7798f1e979674c3c0bc48f1a58eb234f8d979b6a",
+      "chunk_id": 91,
+      "contig": "chr14",
+      "end0": 107043718,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00092/sample.gfarcb",
+      "archive_sha256": "d20647e25e25452ada5f541dd2e9861c0c183c0173afe416d9cabad9d6071d3e",
+      "chunk_id": 92,
+      "contig": "chr15",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00093/sample.gfarcb",
+      "archive_sha256": "5216a4d4fbcd95ba8a6db3258a67169f3b2e936b7b6122901ee092a55d6881c1",
+      "chunk_id": 93,
+      "contig": "chr15",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00094/sample.gfarcb",
+      "archive_sha256": "e2f0eef710167f89cda6754adf59ded3a3730d3693f3d6ff785e97cf95491c21",
+      "chunk_id": 94,
+      "contig": "chr15",
+      "end0": 81000000,
+      "start0": 54000000
+    },
+    {
+      "archive": "cases/chunk00097/sample.gfarcb",
+      "archive_sha256": "2d35d965095d24c71c860b4569af5d0b0c22855549433d098db7e227dd146737",
+      "chunk_id": 97,
+      "contig": "chr16",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00098/sample.gfarcb",
+      "archive_sha256": "47c39ba16ff2fa34232114eb6ecefc93a980fd767d8842a1cffa653cf5f2e26a",
+      "chunk_id": 98,
+      "contig": "chr16",
+      "end0": 81000000,
+      "start0": 54000000
+    },
+    {
+      "archive": "cases/chunk00099/sample.gfarcb",
+      "archive_sha256": "d5e00b0cbfe474373f1ccdf72c57660fb1fde81e553cad87bd40171c71b4c974",
+      "chunk_id": 99,
+      "contig": "chr16",
+      "end0": 90338345,
+      "start0": 81000000
+    },
+    {
+      "archive": "cases/chunk00100/sample.gfarcb",
+      "archive_sha256": "b93b47b7b1debd99f35105235cca4d46f094e8617c6ced2224ab8cecabd9b4a0",
+      "chunk_id": 100,
+      "contig": "chr17",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00101/sample.gfarcb",
+      "archive_sha256": "e8bafd3d2bf9d0eafdb51653febc848339302c5e4058ca763bdac749d3f3f6ab",
+      "chunk_id": 101,
+      "contig": "chr17",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00104/sample.gfarcb",
+      "archive_sha256": "ca48550c5575bbe8aacb2aba522d92a0ce9bfc5a6a3e717011fbf8911b55e17e",
+      "chunk_id": 104,
+      "contig": "chr18",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00109/sample.gfarcb",
+      "archive_sha256": "fc21005102b6d8479737a0e9ca3f81f6318ec97e4d697df88bae0eae63fa93ab",
+      "chunk_id": 109,
+      "contig": "chr19",
+      "end0": 58617616,
+      "start0": 54000000
+    },
+    {
+      "archive": "cases/chunk00110/sample.gfarcb",
+      "archive_sha256": "5c5ffee6e3078b4ba1e008a44b943be44ce044bb58a1ed187904d69d655a97e4",
+      "chunk_id": 110,
+      "contig": "chr20",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00113/sample.gfarcb",
+      "archive_sha256": "3985d39c9e035766eca0ec0fdffed1868b6ca22a1b1886d9535820e8aeb2f4cc",
+      "chunk_id": 113,
+      "contig": "chr21",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00115/sample.gfarcb",
+      "archive_sha256": "dfad1ba3c64bcde0d85471d1f97bf6790dc8f23613ae5327e48b271f7f025fba",
+      "chunk_id": 115,
+      "contig": "chr22",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00116/sample.gfarcb",
+      "archive_sha256": "631385eaed82821360fc2bcf012a92bf1d0d598ed0fdc1d8cebd1af2f52d89f6",
+      "chunk_id": 116,
+      "contig": "chr22",
+      "end0": 50818468,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00117/sample.gfarcb",
+      "archive_sha256": "dc166a149478383c00a76658b4f4366d29af35725b56cb9823968f6e8fdbc023",
+      "chunk_id": 117,
+      "contig": "chrX",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00118/sample.gfarcb",
+      "archive_sha256": "dd479ca277112388f9192f10a8f3085901393d557acf792ff088890b350755db",
+      "chunk_id": 118,
+      "contig": "chrX",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00123/sample.gfarcb",
+      "archive_sha256": "fb3c1e91ef263d0366c337c13a231014bfcd3ebcb5cce56cad56e09d6ed3cbb5",
+      "chunk_id": 123,
+      "contig": "chrY",
+      "end0": 27000000,
+      "start0": 0
+    },
+    {
+      "archive": "cases/chunk00124/sample.gfarcb",
+      "archive_sha256": "c11d49bb8ccee46d5a9258acbef523090b73157ee469cb25c056c6ed8c7c28a6",
+      "chunk_id": 124,
+      "contig": "chrY",
+      "end0": 54000000,
+      "start0": 27000000
+    },
+    {
+      "archive": "cases/chunk00125/sample.gfarcb",
+      "archive_sha256": "b0e64c3af728b1f024b74f80c0415dd7670852bcb7a021d6bda82026dca3fcb0",
+      "chunk_id": 125,
+      "contig": "chrY",
+      "end0": 57227415,
+      "start0": 54000000
+    }
+  ],
+  "worker_estimated_seconds": [
+    18137.34375,
+    17888.75,
+    17888.75,
+    18137.25,
+    18362.09375,
+    17978.4375,
+    17880.0,
+    17854.40625
+  ],
+  "timing_contract": "One fresh installed CLI process per query. Process wall includes imports, model load, I/O, decoding, output and teardown. Wave times are reported separately. OS page caches are not flushed.",
+  "validation_contract": "Exact requested sequence equality, length, SHA256 and CLI access-unit plan; extracted FASTA formatting is new, not the original source byte layout."
+}

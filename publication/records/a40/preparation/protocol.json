@@ -1,0 +1,59 @@
+{
+  "archive_identity": "Runtime metadata may change archive SHA/size; report stored blob identity separately.",
+  "attention_requested": "sdpa",
+  "automatic_batch_changes_or_retries": false,
+  "cuda_visible_devices": "0",
+  "dtype": "bf16",
+  "expected_anchored_waves": [
+    64,
+    64,
+    64,
+    52
+  ],
+  "external_gpu_compute": "Interrupt on foreign compute on target GPU 0; separately record GPU 1 activity without aborting.",
+  "fresh_encode_and_decode_processes_each_repetition": true,
+  "full_input_no_truncation": true,
+  "gpu_uuid": "<REDACTED_IDENTIFIER>",
+  "host_load": "GPU 0 is isolated from foreign compute. GPU 1 activity is recorded. Host CPU load is not isolated; times are usability measurements.",
+  "input_selection": "Reuse the previously selected and prechecked chr15 interval; no new sample search.",
+  "memory": "One-second sampled device usage including cache; not exact allocator peak.",
+  "owned_gpu_policy": "All owned compute processes must use only physical GPU 0; CUDA_VISIBLE_DEVICES=0.",
+  "per_gpu_batch": 64,
+  "precheck_completion_sha256": "624c9c0766e8a3986f00cd0e8084d0704289470d9d955a00ced30107fb8e49e5",
+  "precheck_excluded_from_statistics": true,
+  "precheck_output_manifest_sha256": "68064f81cb8f9355766492da576d7afff82b1d070dbd36e32431a99ec0a9f95c",
+  "previous_interrupted_attempts_excluded": [
+    {
+      "accepted_repetitions": 0,
+      "completion_sha256": "3104386fc962fa8f66b8d7e300e2dd0a712ed551980eadf24d8e6979871b364f",
+      "output_manifest_sha256": "084aa5a0377c5cd0d23533e7959c5d9e688d5ebc3b83bd7684884fabbc3fc323",
+      "root": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run01"
+    },
+    {
+      "accepted_repetitions": 0,
+      "completion_sha256": "995115da4ab3df7ebbf6003e31c9487d3d44d711608b7493a713cf1df9164b24",
+      "output_manifest_sha256": "8c446f602c9754eb7af25dc09a79537373c284435f49b889ed124f0c81a0d91d",
+      "root": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run02"
+    },
+    {
+      "accepted_repetitions": 0,
+      "completion_sha256": "df7960c53aad33dd27bb8a01786ba02958c7bc0d3306169aee0b596ed7bd7042",
+      "output_manifest_sha256": "d3a2b761024322134029f3db31760584191fd623d82715c10c87da3d86c8cf8f",
+      "root": "<EXPERIMENT_ROOT>/output/20261108_genosarc_rc5_a40_batch64_formal/run03"
+    }
+  ],
+  "purpose": "Three independent technical repetitions of one declared 1 Mb input on one A40.",
+  "repetitions": 3,
+  "run_order": [
+    "high_gc_rep01",
+    "high_gc_rep02",
+    "high_gc_rep03"
+  ],
+  "scope": "Platform usability on this input, not a representative compression benchmark or speedup comparison.",
+  "statistics": "Arithmetic mean and sample standard deviation (ddof=1), n=3.",
+  "stop_on_first_failure": true,
+  "strict_deterministic": true,
+  "version": "1.0.0rc5+batch.1",
+  "warmup": "No additional warmup; model loading is included in each CLI wall time.",
+  "workers": 1
+}

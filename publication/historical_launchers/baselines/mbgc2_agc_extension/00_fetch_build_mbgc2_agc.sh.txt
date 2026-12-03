@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+BENCHMARK_ROOT=$(cd -- "${SCRIPT_DIR}/../../.." && pwd)
+OUT_ROOT=${OUT_ROOT:-${BENCHMARK_ROOT}/output/20261013_full_hg38_unified_compressor_benchmark/mbgc2_agc_extension}
+SOFTWARE_ROOT=${SOFTWARE_ROOT:-${OUT_ROOT}/software}
+DOWNLOAD_DIR=${DOWNLOAD_DIR:-${SOFTWARE_ROOT}/downloads}
+SOURCE_DIR=${SOURCE_DIR:-${SOFTWARE_ROOT}/src}
+BUILD_DIR=${BUILD_DIR:-${SOFTWARE_ROOT}/build}
+PREFIX=${PREFIX:-${SOFTWARE_ROOT}/prefix}
+BUILD_JOBS=${BUILD_JOBS:-8}
+
+MBGC_VERSION=v2.1.6
+MBGC_COMMIT=fef6376db06ce2ff00db34c9d3b112bc837ba7b2
+MBGC_ARCHIVE=mbgc-v2.1.6.tar.gz
+MBGC_ARCHIVE_SHA256=3490081bdc7c013b1247744caa309d80cdd72597d56af00a40bdd7ae31de5e10
+MBGC_URL=https://github.com/kowallus/mbgc/archive/refs/tags/v2.1.6.tar.gz
+
+AGC_VERSION=v3.2.5
+AGC_COMMIT=9ec6cfad5976b37c27d3eb927f50f95fa1be5db6
+AGC_SOURCE_ARCHIVE=agc-v3.2.5-source.tar.gz
+AGC_SOURCE_SHA256=91acafe0699ba54e18df26167c1aaa36c3bf7c6e589bb057c8546a489ad2fe85
+AGC_SOURCE_URL=https://github.com/refresh-bio/agc/archive/refs/tags/v3.2.5.tar.gz
+AGC_BINARY_ARCHIVE=agc-v3.2.5-x64_linux.tar.gz
+AGC_BINARY_SHA256=5bf18d023de284168c13947024cc4fe8cb7d0dcefd54981be044aba11022810b
+AGC_BINARY_URL=https://github.com/refresh-bio/agc/releases/download/v3.2.5/agc-v3.2.5-x64_linux.tar.gz
+
+mkdir -p "${DOWNLOAD_DIR}" "${SOURCE_DIR}" "${BUILD_DIR}/mbgc-2.1.6" "${PREFIX}/bin"
+
+fetch() {
+    local url=$1
+    local name=$2
+    local expected_sha=$3
+    local target="${DOWNLOAD_DIR}/${name}"
+    local partial="${target}.part"
+
+    if [[ ! -f "${target}" ]] || ! printf '%s  %s\n' "${expected_sha}" "${target}" | sha256sum -c - >/dev/null 2>&1; then
+        echo "[DOWNLOAD] ${url}"
+        curl -L --fail --retry 3 "${url}" -o "${partial}"
+        printf '%s  %s\n' "${expected_sha}" "${partial}" | sha256sum -c -
+        mv -f "${partial}" "${target}"
+    fi
+    printf '%s  %s\n' "${expected_sha}" "${target}" | sha256sum -c -
+}
+
+fetch "${MBGC_URL}" "${MBGC_ARCHIVE}" "${MBGC_ARCHIVE_SHA256}"
+fetch "${AGC_SOURCE_URL}" "${AGC_SOURCE_ARCHIVE}" "${AGC_SOURCE_SHA256}"
+fetch "${AGC_BINARY_URL}" "${AGC_BINARY_ARCHIVE}" "${AGC_BINARY_SHA256}"
+
+if [[ ! -d "${SOURCE_DIR}/mbgc-2.1.6" ]]; then
+    tar -xzf "${DOWNLOAD_DIR}/${MBGC_ARCHIVE}" -C "${SOURCE_DIR}"
+fi
+if [[ ! -d "${SOURCE_DIR}/agc-3.2.5" ]]; then
+    # Kept for provenance. The benchmark uses the official static Linux binary.
+    tar -xzf "${DOWNLOAD_DIR}/${AGC_SOURCE_ARCHIVE}" -C "${SOURCE_DIR}"
+fi
+
+cmake -S "${SOURCE_DIR}/mbgc-2.1.6" -B "${BUILD_DIR}/mbgc-2.1.6" \
+    -DCMAKE_BUILD_TYPE=Release
+cmake --build "${BUILD_DIR}/mbgc-2.1.6" --target mbgc -j "${BUILD_JOBS}"
+install -m 0755 "${BUILD_DIR}/mbgc-2.1.6/mbgc" "${PREFIX}/bin/mbgc"
+
+tar -xzf "${DOWNLOAD_DIR}/${AGC_BINARY_ARCHIVE}" -C "${PREFIX}/bin" agc
+chmod 0755 "${PREFIX}/bin/agc"
+
+MANIFEST="${SOFTWARE_ROOT}/software_manifest.tsv"
+{
+    printf 'tool\tversion\tcommit\tartifact\tartifact_sha256\tbinary_sha256\n'
+    printf 'MBGC2\t%s\t%s\t%s\t%s\t%s\n' \
+        "${MBGC_VERSION}" "${MBGC_COMMIT}" "${MBGC_ARCHIVE}" "${MBGC_ARCHIVE_SHA256}" \
+        "$(sha256sum "${PREFIX}/bin/mbgc" | awk '{print $1}')"
+    printf 'AGC\t%s\t%s\t%s\t%s\t%s\n' \
+        "${AGC_VERSION}" "${AGC_COMMIT}" "${AGC_BINARY_ARCHIVE}" "${AGC_BINARY_SHA256}" \
+        "$(sha256sum "${PREFIX}/bin/agc" | awk '{print $1}')"
+} > "${MANIFEST}"
+
+{
+    echo "created_at=$(date --iso-8601=seconds)"
+    echo "hostname=$(hostname)"
+    uname -a
+    cmake --version | head -1
+    gcc --version | head -1
+    g++ --version | head -1
+    "${PREFIX}/bin/mbgc" -v 2>&1
+    "${PREFIX}/bin/agc" 2>&1 | head -1
+} > "${SOFTWARE_ROOT}/build_environment.txt"
+
+echo "[DONE] MBGC2 and AGC installed in ${PREFIX}/bin"
+echo "[DONE] ${MANIFEST}"

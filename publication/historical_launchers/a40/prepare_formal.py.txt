@@ -1,0 +1,137 @@
+"""Freeze three single-A40 technical repetitions without changing prior runs."""
+
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+
+from genosarc.archive_codec import read_archive
+
+TASK = Path(__file__).resolve().parent
+BASE = TASK.parent.parent
+EXT = TASK.parent / '20261107_genosarc_rc5_configurable_batch'
+PRECHECK = BASE / 'output/20261107_genosarc_rc5_a40_batch64_precheck/run01'
+LEGACY = BASE / 'output/20261104_genosarc_rc5_full_genomes'
+sys.path.insert(0, str(EXT))
+from prepare_precheck import audit_package, lock, save, sha
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', required=True, type=Path)
+    root = parser.parse_args().root.resolve()
+    assert Path(sys.prefix).resolve() == (EXT / 'venv').resolve()
+    assert not root.exists(), 'Use a new output root; no existing results are overwritten.'
+    subprocess.run(['sha256sum', '-c', '--quiet', 'summary/EXECUTION_SHA256SUMS'], cwd=PRECHECK, check=True)
+    status = json.loads((PRECHECK / 'summary/completion_status.json').read_text())
+    assert status['complete'] and status['configured_batch'] == 64 and status['workers'] == 1
+    identity = json.loads((PRECHECK / 'environment/build_identity.json').read_text())
+    assert identity['version'] == '1.0.0rc5+batch.1'
+    wheel = Path(identity['wheel_path'])
+    assert sha(wheel) == identity['wheel_sha256'] == '8f31e105a5dc4ccb2a1353b3a1b92b6b91248fde1d9f61e0404e8489f7bb8dd9'
+    assert len(audit_package(wheel, EXT / 'venv/lib/python3.10/site-packages')) == 29
+    requirements = lock(Path(sys.executable))
+    assert requirements == (PRECHECK / 'environment/requirements-lock.txt').read_text()
+    sources = json.loads((EXT / 'reports/source_manifest.json').read_text())
+    assert all(sha(EXT / 'source' / name) == digest for name, digest in sources.items())
+    previous = []
+    for name in ('run01', 'run02', 'run03'):
+        attempt = root.parent / name
+        subprocess.run(['sha256sum', '-c', '--quiet', 'summary/EXECUTION_SHA256SUMS'], cwd=attempt, check=True)
+        old_status = json.loads((attempt / 'summary/completion_status.json').read_text())
+        assert not old_status['complete'] and old_status['formal_passes'] == 0
+        previous.append({'root': str(attempt), 'accepted_repetitions': 0,
+                         'completion_sha256': sha(attempt / 'summary/completion_status.json'),
+                         'output_manifest_sha256': sha(attempt / 'summary/EXECUTION_SHA256SUMS')})
+    root.mkdir(parents=True)
+    for name in ('software/source', 'launcher', 'environment', 'preparation/inputs', 'legacy'):
+        (root / name).mkdir(parents=True)
+    for relative in sources:
+        target = root / 'software/source' / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(EXT / 'source' / relative, target)
+    shutil.copy2(EXT / 'reports/source_manifest.json', root / 'software/source_manifest.json')
+    shutil.copy2(EXT / 'reports/source_changes.patch', root / 'software/source_changes.patch')
+    shutil.copy2(wheel, root / 'software' / wheel.name)
+    with tarfile.open(root / 'software/source_snapshot.tar.gz', 'w:gz') as archive:
+        for relative in sorted(sources):
+            archive.add(root / 'software/source' / relative, arcname='source/' + relative)
+    for name in ('model_provenance.json', 'cpu_preparation_runtime.json', 'requirements-lock.txt'):
+        shutil.copy2(PRECHECK / 'environment' / name, root / 'environment' / name)
+    shutil.copy2(EXT.parent / '20261106_genosarc_rc5_a40_validation/requirements-runtime.txt',
+                 root / 'environment/requirements-runtime.txt')
+    identity.update({'runtime_prefix': str(EXT / 'venv'), 'wheel_path': str(root / 'software' / wheel.name),
+                     'precheck_root': str(PRECHECK), 'source_snapshot_sha256': sha(root / 'software/source_snapshot.tar.gz')})
+    save(root / 'environment/build_identity.json', identity)
+    for name in ('run_formal.py', 'finalize_formal.py', 'prepare_formal.py', 'case_runner.py', 'supervisor.py', 'test_gpu_monitor.py'):
+        shutil.copy2(TASK / name, root / 'launcher' / name)
+    original = json.loads((PRECHECK / 'preparation/input_manifest.json').read_text())
+    sample = original['samples'][0].copy()
+    target = root / 'preparation/inputs/high_gc.fa'
+    shutil.copy2(sample['fasta_path'], target)
+    assert sha(target) == sample['fasta_sha256'] and sample['sequence_bases'] == 1_000_000
+    sample.update({'source_precheck_input': sample['fasta_path'], 'fasta_path': str(target)})
+    order = [f'high_gc_rep{rep:02d}' for rep in (1, 2, 3)]
+    save(root / 'preparation/input_manifest.json', {'model_path': original['model_path'], 'samples': [sample],
+                                                   'formal_run_order': order})
+    save(root / 'preparation/protocol.json', {
+        'purpose': 'Three independent technical repetitions of one declared 1 Mb input on one A40.',
+        'version': identity['version'], 'per_gpu_batch': 64, 'workers': 1, 'repetitions': 3,
+        'gpu_uuid': '<GPU_UUID>', 'cuda_visible_devices': '0',
+        'dtype': 'bf16', 'attention_requested': 'sdpa', 'strict_deterministic': True,
+        'expected_anchored_waves': [64, 64, 64, 52], 'run_order': order,
+        'fresh_encode_and_decode_processes_each_repetition': True,
+        'precheck_excluded_from_statistics': True, 'full_input_no_truncation': True,
+        'warmup': 'No additional warmup; model loading is included in each CLI wall time.',
+        'statistics': 'Arithmetic mean and sample standard deviation (ddof=1), n=3.',
+        'memory': 'One-second sampled device usage including cache; not exact allocator peak.',
+        'input_selection': 'Reuse the previously selected and prechecked chr15 interval; no new sample search.',
+        'scope': 'Platform usability on this input, not a representative compression benchmark or speedup comparison.',
+        'archive_identity': 'Runtime metadata may change archive SHA/size; report stored blob identity separately.',
+        'stop_on_first_failure': True, 'automatic_batch_changes_or_retries': False,
+        'external_gpu_compute': 'Interrupt on foreign compute on target GPU 0; separately record GPU 1 activity without aborting.',
+        'owned_gpu_policy': 'All owned compute processes must use only physical GPU 0; CUDA_VISIBLE_DEVICES=0.',
+        'host_load': 'GPU 0 is isolated from foreign compute. GPU 1 activity is recorded. Host CPU load is not isolated; times are usability measurements.',
+        'previous_interrupted_attempts_excluded': previous,
+        'precheck_completion_sha256': sha(PRECHECK / 'summary/completion_status.json'),
+        'precheck_output_manifest_sha256': sha(PRECHECK / 'summary/EXECUTION_SHA256SUMS')})
+    legacy_rows = []
+    for run in ('hg38_run01', 'yao_maternal_run01', 'yao_paternal_run04'):
+        folder = LEGACY / run
+        completion = json.loads((folder / 'completion_status.json').read_text())
+        assert completion['complete'] and completion['whole_source_file_roundtrip_ok']
+        assert completion['genosarc_version'] == '1.0.0rc5'
+        representative = folder / 'cases/chunk00000/sample.gfarcb'
+        metadata, _ = read_archive(representative)
+        assert metadata['codec']['per_gpu_batch'] == metadata['codec']['wave_batch_size'] == 320
+        assert metadata['codec']['workers'] == 8
+        for name in ('completion_status.json', 'release_manifest.json'):
+            shutil.copy2(folder / name, root / 'legacy' / (run + '_' + name))
+        save(root / 'legacy' / (run + '_chunk00000_metadata.json'), metadata)
+        legacy_rows.append({'run': run, 'platform': 'MetaX C550', 'version': '1.0.0rc5', 'per_gpu_batch': 320,
+                            'workers_per_chunk': 8, 'ranks': completion['expected_ranks'],
+                            'sequence_bases': completion['total_sequence_bases'],
+                            'archive_bpb': completion['archive_bits_per_sequence_base'],
+                            'bundle_bpb': completion['bundle_bits_per_sequence_base'],
+                            'wheel_sha256': identity['original_wheel_sha256'],
+                            'completion_path': str(folder / 'completion_status.json'),
+                            'completion_sha256': sha(folder / 'completion_status.json'),
+                            'representative_archive_path': str(representative),
+                            'representative_archive_sha256': sha(representative),
+                            'batch_evidence_scope': 'First chunk inspected; original job logs remain authoritative for all chunks.'})
+    save(root / 'legacy/experiment_identities.json', legacy_rows)
+    frozen = sorted(p for parent in ('software', 'launcher', 'environment', 'preparation', 'legacy')
+                    for p in (root / parent).rglob('*') if p.is_file())
+    sums = root / 'preparation/SHA256SUMS'
+    sums.write_text(''.join(f'{sha(p)}  {p.relative_to(root)}\n' for p in frozen), encoding='ascii')
+    for path in [*frozen, sums]:
+        path.chmod(0o444)
+    print(json.dumps({'prepared': True, 'root': str(root), 'frozen_files': len(frozen), 'run_order': order,
+                      'version': identity['version'], 'batch': 64, 'workers': 1}, indent=2))
+
+
+if __name__ == '__main__':
+    main()

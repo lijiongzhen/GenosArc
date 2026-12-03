@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-03",
+  "a40_source_cpu_tests": {
+    "passed": 64,
+    "failed": 0
+  },
+  "a40_original_installed_wheel_cpu_tests": {
+    "passed": 64,
+    "failed": 0
+  },
+  "rc5_default_branch_cpu_tests": {
+    "passed": 58,
+    "failed": 0
+  },
+  "python_and_shell_syntax": "PASS",
+  "gpu_inference_rerun": false,
+  "original_archive_headers_scanned": 371,
+  "internal_paths_hosts_gpu_uuids_or_credential_patterns_in_archive_headers": 0,
+  "source_tar_permissions": "Three initial CPU test errors were caused by non-executable shell files in the original tar. Restoring execute bits in a separate extracted copy resolved all three; original artifacts were not changed."
+}

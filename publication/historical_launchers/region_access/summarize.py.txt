@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Summarize CLI end-to-end and wave-only times without conflating their scope."""
+import argparse
+import csv
+import io
+from pathlib import Path
+import statistics
+
+from common import OUTPUT, WHEEL_SHA, read_json
+from supervisor import atomic_json
+
+
+def describe(values):
+    ordered = sorted(values)
+    def percentile(fraction):
+        pos = (len(ordered)-1)*fraction
+        low = int(pos)
+        high = min(low+1, len(ordered)-1)
+        return ordered[low]*(high-pos)+ordered[high]*(pos-low) if high != low else ordered[low]
+    return {'n': len(ordered), 'median': statistics.median(ordered),
+            'p25': percentile(0.25), 'p75': percentile(0.75), 'p95': percentile(0.95),
+            'min': min(ordered), 'max': max(ordered)}
+
+
+def summarize(roots, output, require_three=False):
+    if require_three and len(roots) != 3:
+        raise ValueError('the combined publication matrix requires three replicates')
+    rows = []
+    plans, launchers, replicates, hosts = set(), set(), [], []
+    for root in roots:
+        provenance = read_json(root/'provenance.json')
+        if provenance['wheel_sha256'] != WHEEL_SHA:
+            raise ValueError('summary contains a different wheel')
+        plans.add(provenance['plan_sha256'])
+        launchers.add(tuple(sorted(provenance['launcher_files'].items())))
+        replicates.append(provenance['replicate'])
+        hosts.append(provenance['host'])
+        plan = read_json(root/'region_queries.json')
+        expected_ids = {q['query_id'] for q in plan['queries']}
+        records = [read_json(p) for p in sorted((root/'queries').glob('q*/result.json'))]
+        if {r['query_id'] for r in records} != expected_ids or len(records) != 45:
+            raise ValueError(f'query matrix incomplete: {root}')
+        for row in records:
+            if not row['complete'] or not row['exact'] or not row['process_group_reaped']:
+                raise ValueError(f'query failed: {root}/q{row["query_id"]:03d}')
+            rows.append({**row, 'replicate': provenance['replicate'], 'host': provenance['host']})
+    if len(plans) != 1 or len(launchers) != 1 or len(set(replicates)) != len(replicates):
+        raise ValueError('replicate plans/launchers differ or replicate IDs are duplicated')
+    if require_three:
+        if set(replicates) != {1, 2, 3}:
+            raise ValueError('replicates must be 1, 2 and 3')
+        if len(set(hosts)) != 3:
+            raise ValueError('the three-node matrix requires three distinct physical hosts')
+        for root in roots:
+            if not read_json(root/'completion_status.json')['complete']:
+                raise ValueError('cannot summarize a failed replicate')
+    metrics = ('cli_process_wall_seconds', 'cli_internal_elapsed_sec', 'wave_decode_elapsed_sec', 'access_amplification')
+    categories = {category: {'queries': len(subset := [r for r in rows if r['category'] == category]),
+                  **{key: describe([r[key] for r in subset]) for key in metrics}}
+                  for category in sorted({r['category'] for r in rows})}
+    result = {'complete': True, 'all_queries_exact': True, 'queries': len(rows),
+              'distinct_regions': len({r['query_id'] for r in rows}), 'replicates': sorted(replicates),
+              'hosts': sorted(set(hosts)),
+              'wheel_sha256': WHEEL_SHA, 'plan_sha256': next(iter(plans)), 'categories': categories,
+              'metrics': {key: describe([r[key] for r in rows]) for key in metrics},
+              'timing_note': 'Every query is a new installed CLI process. Process wall includes model load, I/O, decode, output and teardown; wave times exclude those overheads. No claim of OS-cold-cache latency or persistent-model warm-query latency.'}
+    if require_three:
+        result['per_region'] = {str(query_id): {
+            key: describe([r[key] for r in rows if r['query_id'] == query_id]) for key in metrics}
+            for query_id in sorted({r['query_id'] for r in rows})}
+        completion = [read_json(root/'completion_status.json') for root in roots]
+        result['resources'] = {
+            'node_wall_seconds': [r['wall_seconds'] for r in completion],
+            'total_reservation_gpu_hours': sum(r['reservation_gpu_hours_8gpu'] for r in completion),
+            'total_query_worker_slot_hours': sum(r['query_worker_slot_hours'] for r in completion),
+            'note': 'Allocated GPU time and worker elapsed time; not measured GPU utilization integrals.'}
+    output.mkdir(parents=True, exist_ok=True)
+    atomic_json(output/'region_access_summary.json', result)
+    columns = ('replicate', 'host', 'physical_gpu', 'query_id', 'category', 'region_1based',
+               'requested_bases', 'access_units', 'decoded_reference_bases', 'access_amplification',
+               'cli_process_wall_seconds', 'cli_internal_elapsed_sec', 'wave_decode_elapsed_sec',
+               'exact', 'sequence_sha256', 'output_fasta_sha256')
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=columns, delimiter='\t', extrasaction='ignore')
+    writer.writeheader()
+    writer.writerows(sorted(rows, key=lambda r: (r['replicate'], r['query_id'])))
+    path = output/'region_access_queries.tsv'
+    import os
+    temporary = path.with_name(path.name+f'.tmp.{os.getpid()}')
+    temporary.write_text(buffer.getvalue())
+    temporary.replace(path)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--root', type=Path, default=OUTPUT/'run01')
+    parser.add_argument('--replicate', type=int, choices=(0, 1, 2, 3), default=0)
+    parser.add_argument('--replicate-dirs', type=Path, nargs=3,
+                        help='Explicit successful replicate directories if a retry used another run root')
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    if args.replicate_dirs:
+        result = summarize(args.replicate_dirs, output=args.output or args.root, require_three=True)
+        print({'complete': result['complete'], 'queries': result['queries']})
+        return
+    ids = (args.replicate,) if args.replicate else (1, 2, 3)
+    roots = [args.root/f'replicate_{n:02d}' for n in ids]
+    result = summarize(roots, output=roots[0] if args.replicate else args.root,
+                       require_three=not args.replicate)
+    print({'complete': result['complete'], 'queries': result['queries'], 'output': str(args.root)})
+
+
+if __name__ == '__main__':
+    main()

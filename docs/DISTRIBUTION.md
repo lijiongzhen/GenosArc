@@ -1,5 +1,11 @@
 # Distribution and installation
 
+Publication update (2026-12-03): the repository is public. Original rc5 and
+A40-extension wheels, source snapshots, completed experiments and current
+installation instructions are linked from the
+[publication guide](../publication/README.md). The release-candidate planning
+notes below are retained as historical context.
+
 The names `GenosArc` and `genosarc` do not create a download service by
 themselves. Users can install the software directly only after a source
 repository or package artifact is made accessible.

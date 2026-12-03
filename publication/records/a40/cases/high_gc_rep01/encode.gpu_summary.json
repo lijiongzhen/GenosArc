@@ -1,0 +1,16 @@
+{
+  "errors": [],
+  "foreign_app_scope": "target physical GPU 0 only",
+  "foreign_apps": [],
+  "interval_seconds": 1,
+  "measurement": "sampled device memory, not exact allocator peak",
+  "other_gpu_activity_samples": 0,
+  "other_gpu_compute_apps": [],
+  "owned_gpu_uuids": [
+    "<GPU_UUID>"
+  ],
+  "peak_gpu0_mib": 45389,
+  "peak_gpu1_mib": 1,
+  "performance_uncontaminated": true,
+  "samples": 2501
+}

@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Explicit extrapolation from actual rc5 batch-160/320 waves, not a new measurement."""
+import csv
+import json
+import re
+import statistics
+
+from config import BASE, DATASETS, OUTPUT, PREPARATION
+from supervisor import atomic_json
+
+
+def main():
+    accepted = BASE/'output/20261103_genosarc_rc5_muxi_candidate_acceptance'
+    times = {}
+    for name, batch in (('chunk00000', 160), ('multirecord_mixed_noeof_8gpu', 320)):
+        text = (accepted/'logs'/f'{name}_compress.log').read_text()
+        values = [float(v) for b, v in re.findall(r'batch=(\d+).*?wave_elapsed=([0-9.]+)s', text)
+                  if int(b) == batch]
+        times[batch] = statistics.median(values)
+    slope = (times[320] - times[160]) / 160
+    intercept = times[160] - slope * 160
+
+    def wave(seconds_batch):
+        if seconds_batch <= 160:
+            return times[160] * seconds_batch / 160
+        return intercept + slope * seconds_batch
+
+    def chunk_phase(bases):
+        blocks = (bases + 4095) // 4096
+        anchored = max(0, blocks - 1)
+        full, tail = divmod(anchored, 8 * 320)
+        # Worker 0 owns the serial prologue and the largest balanced tail.
+        tail_per_worker = (tail + 7) // 8
+        return 180 + full * times[320] + (wave(tail_per_worker) if tail else 0)
+
+    estimates = {}
+    for name in DATASETS:
+        plan = json.loads((PREPARATION/'plans'/name/'chunk_manifest.json').read_text())
+        loads = [0.] * 60
+        with (PREPARATION/'plans'/name/'worker_assignment.tsv').open() as handle:
+            ranks = {int(r['chunk_id']): int(r['worker_rank']) for r in csv.DictReader(handle, delimiter='\t')}
+        for row in sorted(plan['rows'], key=lambda item: (-item['length'], item['chunk_id'])):
+            # Recover the actual frozen assignment, not a new scheduling algorithm.
+            loads[ranks[row['chunk_id']]] += 2 * chunk_phase(row['length'])
+        central = max(loads) + 900
+        estimates[name] = {'chunks': plan['chunks'], 'central_wall_hours': central/3600,
+                           'plausible_wall_hours': [central*.85/3600, central*1.25/3600],
+                           'reservation_gpu_hours_central_480gpu': central/3600*480,
+                           'maximum_rank_bases': max(plan['worker_estimated_bases'])}
+    atomic_json(OUTPUT/'runtime_estimates.json', {
+        'is_estimate_not_observed_result': True, 'reference': str(accepted),
+        'reference_batch_160_median_wave_seconds': times[160],
+        'reference_batch_320_median_wave_seconds': times[320],
+        'model': 'piecewise batch interpolation; 180s startup/prologue per phase; encode/decode symmetric; 900s setup/finalization; all bases treated as ACGT (conservative for hg38)',
+        'exclusions': 'scheduler Pending time, real hardware faults, exceptional filesystem congestion',
+        'estimates': estimates,
+    })
+    print(json.dumps(estimates, indent=2))
+
+
+if __name__ == '__main__':
+    main()

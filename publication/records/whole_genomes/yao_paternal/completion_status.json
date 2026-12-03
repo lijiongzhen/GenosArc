@@ -1,0 +1,66 @@
+{
+  "allocated_gpu_hours": 2313.4666666666667,
+  "archive_bits_per_sequence_base": 0.7300543002289583,
+  "bundle_bits_per_sequence_base": 0.7304290843486545,
+  "bundle_components": [
+    "chunk_archives",
+    "source_layout_metadata_and_events",
+    "coordinate_index_gzip"
+  ],
+  "case_failures": [],
+  "chunks": 119,
+  "complete": true,
+  "coordinate_index_gzip_bytes": 92928,
+  "expected_ranks": 60,
+  "failed_workers": [],
+  "genosarc_release": "1.0.0-rc5",
+  "genosarc_version": "1.0.0rc5",
+  "global_index_error": null,
+  "global_index_ok": true,
+  "job_ended_epoch": 1793952674,
+  "job_started_epoch": 1793935323,
+  "job_wall_seconds": 17351,
+  "model_asset_set_sha256": "364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0",
+  "model_final_fingerprint_ok": true,
+  "model_revision": "7774c6bff2af54869436ffa02ef51e944ebbb8a8",
+  "schema_lock": {
+    "archive_format": "genosarc-gfarcb/v2",
+    "coordinate_index_formats": [
+      "org.genosarc.chunk-coordinate-index/v1",
+      "org.genosarc.global-coordinate-index/v1"
+    ],
+    "files": {
+      "docs/FASTA_INPUT_CONTRACT.md": "21e7a720703352fe33b0f43c30f826419282596e71d3cf18af7359a1ab16ecaf",
+      "docs/FORMAT_SPEC.md": "d2df049cf5b2e733a3ef102a8534f1ed4bb08c9834d88c2da5547602964836db",
+      "docs/FORMAT_SPEC_V2.md": "ae4eb77391d800193b5ed1c8f8d5d84b16822af709878fe1a8a29c9a233e2b73",
+      "docs/SOURCE_LAYOUT_SPEC.md": "c2b568d7863a3352d44fc6d6f246b5062a2c092139db6f7690b4bfe84f84badf",
+      "schemas/archive-metadata-v1.schema.json": "7c0417b9c4b931bfbed35683eed0ee41282ce135373ee73ab7a19a0c4b2181bc",
+      "schemas/archive-metadata-v2.schema.json": "74fd3b7576fdfcde7b7f176a10258c826bb886ce1ba227c3bba119d366355fac",
+      "schemas/chunk-coordinate-index-v1.schema.json": "e8d5173dfb7319d4a94c334fc792577ed9f73b1921ae3702b29f0cd8ffd511d6",
+      "schemas/global-coordinate-index-v1.schema.json": "c5eb641621dfdb40bc8ef3191e0940fcd87c68e4a2f6b6b29b8f9b22518b7ac1",
+      "schemas/source-layout-v1.schema.json": "6798cf3baca8bbf50137878e643a088e48f013cae726e30a1d6ce69e1db9e543",
+      "validation/fasta_boundaries/manifest.json": "a5ad7c74fa0cf702fc87b37e02c11bfccef3a1c17106afb907fc556d6c1fb96a"
+    },
+    "frozen_on": "2026-11-03",
+    "input_contract": "genosarc-fasta-input-v1",
+    "read_compatible_archive_formats": [
+      "genosarc-gfarcb/v1"
+    ],
+    "source_layout_format": "genosarc-source-layout-v1",
+    "status": "frozen-cpu-contract-gpu-acceptance-pending",
+    "version": 2
+  },
+  "source_final_sha256_ok": true,
+  "source_layout_bytes": 43612,
+  "source_sha256": "03ccd659da910f3202d0e986aa3603f5a4b3bc29951c9e35fc46f84d8afd9b3f",
+  "status": "complete",
+  "successful_chunks": 119,
+  "sum_chunk_decode_seconds": 449281.78577518463,
+  "sum_chunk_encode_seconds": 458477.2755806446,
+  "total_archive_bytes": 265970752,
+  "total_bundle_bytes": 266107292,
+  "total_sequence_bases": 2914531173,
+  "whole_source_file_error": null,
+  "whole_source_file_roundtrip_ok": true,
+  "worker_status_files": 60
+}

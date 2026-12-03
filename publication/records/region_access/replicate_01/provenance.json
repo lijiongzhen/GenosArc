@@ -1,0 +1,24 @@
+{
+  "replicate": 1,
+  "host": "<REDACTED_IDENTIFIER>",
+  "pod": "<REDACTED_IDENTIFIER>",
+  "cli": "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/hg38_run01/ranks/rank000/venv/bin/genosarc",
+  "code_commit": "8ccb906878e421de48930d591ff8babe66ff5455",
+  "wheel_sha256": "d3bbf9233178964d8a90bef9f03679fc5cfe2f27d0ef441ddabc4c5826b01bd4",
+  "model_sha256": "364cc0b34960b88a3e629d3f6ccbb03d08d4d63d34c52cdc7ee7425dbb7be2c0",
+  "archive_index_sha256": "1faa933e4ecfe1d9ab41b878004807e97c0b9a9142e4cb8981d09a3f224d96b4",
+  "plan_sha256": "aa6829915dca30bbcf8bb6046398efb729f1b02a17b3bf30740aeeba68a591f2",
+  "launcher_files": {
+    "README.md": "59b1fd222d233222753b2894ffd7e39cc6d04c39d1da896cb89e30e67a0ca78b",
+    "common.py": "cd333c3c68f37818d2b3968d7b2f4ccf617915bd875edcc1bbaa87ed181145ee",
+    "prepare_experiment.py": "bd8849e3d1f6638950d5479373442c4620caf6eb4af9c7b86cb7b65165eeb240",
+    "run_experiment.py": "1a359a6f1fcd329f7a8f3d613bcb47e0094fd7d91b38e3d2d4ae98f514d7e70b",
+    "run_muxi_region_access.sh": "68cae5006af9ddb7e9879672abd3e59ba7365aa56e472d2827e944a46ec8ec82",
+    "summarize.py": "0f0e78d3fdc9f0fd6e19bd36ab18b2497a3c7ae32e9e94bbfa03b7f6cd21c97f",
+    "supervisor.py": "db2861165ab39180dcecd78e1a0daf3b5424cd9ad5bda0bffdf95c55be139057",
+    "test_experiment.py": "b3cc85be07c1a329176e5143598152fd04d75f6e4443a2a1bfa453994dad7093"
+  },
+  "archive_root": "<EXPERIMENT_ROOT>/output/20261104_genosarc_rc5_full_genomes/hg38_run01",
+  "preparation": "<EXPERIMENT_ROOT>/output/20261113_genosarc_rc5_region_access/preparation",
+  "legacy_queries_sha256": "e4e7cf7dde257577eca7dd5ce03d6fa56e081dcb7ab19b943d3472646ddbe2b1"
+}

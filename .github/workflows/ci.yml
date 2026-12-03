@@ -30,6 +30,11 @@ jobs:
         run: |
           python -m compileall -q src tests release benchmarks
           find cluster release -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - name: Verify publication evidence and public helpers
+        run: |
+          python publication/verify_records.py
+          python -m compileall -q publication/reproduce
+          find publication/reproduce -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - name: Build wheel without resolving accelerator packages
         run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
       - name: Verify wheel metadata

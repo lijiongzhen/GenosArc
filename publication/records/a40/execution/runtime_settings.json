@@ -1,0 +1,23 @@
+{
+  "case_timeout_seconds": 16000,
+  "controller_pid": 291668,
+  "controller_script_sha256": "2e3fb4b4a44e135b240aa2461cd5b5d973e85a1cdc0d364b3a94053897249551",
+  "dtype": "bf16",
+  "environment": {
+    "ATTN_IMPLEMENTATION": "sdpa",
+    "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+    "CUDA_VISIBLE_DEVICES": "0",
+    "HF_HUB_OFFLINE": "1",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONUNBUFFERED": "1",
+    "TOKENIZERS_PARALLELISM": "false",
+    "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE": "0",
+    "TRANSFORMERS_OFFLINE": "1"
+  },
+  "foreign_compute_scope": "Target GPU 0; GPU 1 activity is recorded separately.",
+  "per_gpu_batch": 64,
+  "phase_timeout_seconds": 7200,
+  "profile": "speed-v1",
+  "repetitions": 3,
+  "workers": 1
+}
