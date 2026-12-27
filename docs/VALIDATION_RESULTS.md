@@ -18,8 +18,30 @@
   one worker: the recovery example has 16 chains, with a maximum length of
   9,363 bases. This is a layout/partition check, not real Genos inference.
 - Test environment: Python 3.10, PyTorch `2.7.1+cu126`, Transformers `4.52.4`.
-  Real-model A40 acceptance has not been run. The available A40 cards were
-  occupied by other jobs; no new GPU inference was launched for these checks.
+
+## Real Genos-1.2B A40 Acceptance: 2026-12-28
+
+- The public package at source commit
+  `cdc430bd31b94eb0116d857851f31f80eb502eca` was installed separately and ran
+  the real, fingerprint-matched Genos-1.2B checkpoint on one NVIDIA A40.
+- Configuration: portable mode, batch 16, BF16/SDPA, W512, block 512,
+  warmup 1024 and CDF12; Python 3.10, PyTorch `2.7.1+cu126`, Transformers `4.52.4`.
+- The synthetic example contains 134,441 file bytes and 131,093 sequence
+  characters across three records, with mixed case, ambiguity symbols,
+  LF/CRLF, an empty record and no final newline. Its 16 chains range from
+  2 to 9,363 bases. The model predicted 131,062 bases without raw fallback.
+- Independent decoding passed the CDF transcript check, original/restored
+  SHA-256 check and byte comparison. Both phases exercised the 512-base
+  rolling cache and passed the state lifecycle check.
+- PyTorch peak allocated/reserved memory was 2,735,762,944 / 3,374,317,568
+  bytes in each phase. These are process-local PyTorch figures, not total
+  device use or a GPU memory requirement guarantee.
+- The GPU was shared with an existing job. Recorded times are diagnostic
+  observations and must not be used as performance benchmarks.
+- See the [machine-readable acceptance record](../evidence/a40_genos12b_b16_acceptance.json).
+  No codec source was changed for this test. Full-genome A40 runs, other
+  batches, real Genos-10B A40 inference and cross-platform archive recovery
+  remain outside this acceptance scope.
 
 ## Version 2.0.0 Baseline
 

@@ -11,6 +11,12 @@ See [A40 and adjustable batch](docs/A40_AND_BATCH.md) for commands and validatio
 scope. Changing batch is supported when creating a new archive; decoding must
 keep the archive's batch and runtime.
 
+Real Genos-1.2B acceptance passed on one NVIDIA A40 with W512, batch 16,
+BF16/SDPA and the 134,441-byte synthetic recovery fixture. Independent
+decoding reproduced every byte and the CDF transcript. See the
+[acceptance record](evidence/a40_genos12b_b16_acceptance.json).
+A40 full-genome runs, other batches and Genos-10B on A40 remain unverified.
+
 This is the standalone W512 software repository. Install from the repository
 root. The earlier rc5 project is maintained separately as
 `lijiongzhen/GenosArc--v1`. See [MetaX acceptance commands](docs/MUXI_ACCEPTANCE.md)
@@ -44,7 +50,8 @@ newline state. Input is an uncompressed `.fa` / `.fasta` file.
 
 ## Install
 
-Use the validated Linux/MACA environment: Python 3.10, MetaX PyTorch
+For manuscript mode, use the validated Linux/MACA environment: Python 3.10,
+MetaX PyTorch
 `2.6.0+metax20251108.683`, Transformers `4.52.4`, eight visible C550 GPUs.
 Keep the vendor PyTorch build. A standard PyPI PyTorch installation does not
 provide the validated MetaX runtime.
@@ -104,6 +111,7 @@ performed to build this package.
   family, runtime, checkpoint, precision or codec source is not a supported
   recovery strategy. This version has no region-extraction command.
 - A default 4 GiB input/recovery limit is a file-size limit, not a RAM guarantee.
+  The following resource figures apply to manuscript mode.
   Historical process-tree PSS reached approximately 138.5 GiB (1.2B) and
   204.2 GiB (10B); reserve at least 256 GiB host memory for the measured inputs
   and allow additional headroom. At least approximately 60 GiB free GPU memory

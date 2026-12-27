@@ -21,3 +21,16 @@ Training independence is not established by this software audit.
 separate sampled measurement, not a factor in allocated GPU hours. The GPU
 and host-memory columns keep the historical measurement scope. This package
 does not include raw genomes, model weights or the very large full run logs.
+
+## Single-A40 Functionality Acceptance
+
+`a40_genos12b_b16_acceptance.json` records a separate real Genos-1.2B test of
+the public portable launcher on one NVIDIA A40, batch 16, BF16/SDPA and W512.
+The 134,441-byte synthetic FASTA completed encoding and independent decoding
+with identical CDF transcripts, matching SHA-256 and byte comparison.
+It includes exact source/model fingerprints and process-local PyTorch memory
+peaks. Raw logs and internal absolute paths are excluded from the public record.
+
+The GPU was shared with another job: the recorded durations are diagnostics,
+not performance results. This acceptance does not cover complete genomes,
+other batches, Genos-10B on A40 or decoding MetaX archives on NVIDIA hardware.

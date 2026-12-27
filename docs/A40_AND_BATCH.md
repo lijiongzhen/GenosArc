@@ -24,9 +24,26 @@ python -c "import torch,transformers; print(torch.__version__,transformers.__ver
 genosarc-w512 check-release
 ```
 
-PyTorch 需事先由本机环境提供。新增入口的 CPU 工程验收使用 PyTorch
-2.7.1+cu126 / Transformers 4.52.4，但这不是该环境下真实 Genos 的 A40 验收。
-先执行下方小文件回环，确认当前节点、模型与精度可以稳定重新生成 CDF。
+PyTorch 需事先由本机环境提供。2026-12-28 已在 Python 3.10、PyTorch
+2.7.1+cu126 / Transformers 4.52.4 上完成真实 Genos-1.2B 的 A40 验收。
+更换节点或软件环境后，先执行下方小文件回环，确认可以稳定重新生成 CDF。
+
+## 已完成的 A40 验收
+
+| 项目 | 实测结果 |
+| --- | --- |
+| 模型和配置 | 真实 Genos-1.2B，单张 NVIDIA A40，portable，batch 16，BF16/SDPA |
+| 输入 | 134,441 字节，131,093 个序列字符，3 条记录 |
+| 模型预测 | 131,062 个碱基，无 raw fallback |
+| Rolling KV | 编码和解码均实际达到 W512，状态生命周期检查通过 |
+| 完整恢复 | CDF transcript、SHA-256、逐字节比较均通过 |
+| 本进程 PyTorch 显存 | 编码和解码的分配峰值均约 2.55 GiB，保留峰值均约 3.14 GiB |
+
+输入包含大小写、N 和其他模糊符号、LF/CRLF、空记录及末行无换行。
+证据见 [a40_genos12b_b16_acceptance.json](../evidence/a40_genos12b_b16_acceptance.json)。
+PyTorch 显存指标不包含所有驱动开销，也不包含同卡其他任务。
+本轮使用共享 GPU，只作为功能验收，所记录时长不能作为速度基准。
+**A40 全基因组、其他 batch、10B 及跨平台归档互解没有由本次测试验证。**
 
 ## 单张 A40、1.2B、batch 16
 
@@ -80,8 +97,10 @@ Torch/Transformers 运行环境必须与编码一致。
 ## 论文中如何表述
 
 - 可以报告“支持用户配置 batch 和 GPU 数量，并提供本机编码/完整恢复流程”。
-- 只有真正通过 A40 真实模型回环后，才能写“A40 验证通过”；当前 CPU 小模型
-  验收只验证新入口的真实编解码、W512 滚动与配置一致性检查。
+- 可以报告“真实 Genos-1.2B 在单张 A40、batch 16、BF16/SDPA 下通过合成 FASTA
+  完整恢复验收”；应同时说明输入规模、运行环境及校验范围。
+- CPU 小模型验收与这次真实模型 A40 验收是两组独立证据，不能合并解释为
+  其他模型或全基因组配置已经通过。
 - 1.2B 的 chain 按 worker 数与 batch 自适应划分。降低 batch 或减少卡数会改变
   chain 数量、长度和冷启动频次，因而压缩率也可能变化；它不是单纯减少推理显存。
 - 10B 仍以最长 16384 bp 固定 chain 划分，但 batch 改变可能改变浮点计算与

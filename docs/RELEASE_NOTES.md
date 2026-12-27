@@ -28,8 +28,14 @@ compression measurements.
 Real-checkpoint deployment acceptance of the new launcher on the intended
 eight-C550 runtime is pending in the packaged validation record. Run
 `docs/MUXI_ACCEPTANCE.md`, retain logs, and replace this sentence with the actual
-results before publishing a validated release. A40 real-checkpoint acceptance
-has not been established; do not infer it from CPU or MetaX checks.
+results before publishing a validated release.
+
+Real Genos-1.2B acceptance passed on one NVIDIA A40 at batch 16 and BF16/SDPA,
+using the 134,441-byte synthetic recovery fixture. Independent decoding passed
+CDF, full-file SHA-256 and byte comparison checks, with W512 cache exercised.
+See the [acceptance record](../evidence/a40_genos12b_b16_acceptance.json).
+This shared-GPU run is a functionality check, not a speed measurement;
+full-genome A40 runs, other batches and Genos-10B A40 acceptance remain pending.
 
 ## Install
 

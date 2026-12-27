@@ -1,0 +1,139 @@
+{
+  "status": "passed",
+  "validation_date": "2026-12-28",
+  "software_version": "2.1.0",
+  "source_commit": "cdc430bd31b94eb0116d857851f31f80eb502eca",
+  "profile": "genos12b",
+  "execution": {
+    "mode": "portable",
+    "batch": 16,
+    "gpu_ids": "0",
+    "dtype": "bf16"
+  },
+  "runtime": {
+    "attention": "sdpa",
+    "cuda_visible_devices": "0",
+    "device": "cuda",
+    "gpus": [
+      "NVIDIA A40"
+    ],
+    "torch": "2.7.1+cu126",
+    "transformers": "4.52.4"
+  },
+  "model_fingerprint": {
+    "config.json": {
+      "bytes": 804,
+      "sha256": "00489299f54387179d489e256f5ab65e7923b9e80e11986a63c329f49af7e0aa"
+    },
+    "model.safetensors": {
+      "bytes": 4984424416,
+      "sha256": "9a325f2cdf8071f2039f9a3b1073302cdd3d371b4a47722643c01cc8a54db211"
+    },
+    "special_tokens_map.json": {
+      "bytes": 220,
+      "sha256": "55b06e258013887ea8f25b3ee2c56216d28785c875cfa2c16b78b89abc2c0a56"
+    },
+    "tokenizer.json": {
+      "bytes": 2950,
+      "sha256": "fc01d967ff1a8fd89a329e9bd565abe79743ab4c063ac82ce9ec3e73199e697e"
+    },
+    "tokenizer_config.json": {
+      "bytes": 1764,
+      "sha256": "d1da729e0b71e3ba18723f5d4191fb985cfd5db7f83126a7ac64ec0cd87fee91"
+    }
+  },
+  "implementation_fingerprint": {
+    "bundle/codec.py": "8dd4fb65909c2e8c78695e0826434da598849b76c3cc9fe70cf5eb4f7192d4c1",
+    "bundle/decode.sh": "4227e4245b3710a20af824d554448110ff22a9ab42bf90972ea2120663b6cf15",
+    "bundle/encode.sh": "bd7ed60bdcc480bd9c8d97efbbcd8f8cfa40679ecebeec2e38aeb3976f26f28c",
+    "bundle/lib/frozen/fasta_adapter.py": "9154bc2027a4f0bcd8b8679ddcdf26e60bd3c43f1a086784d318a6aca7095b3d",
+    "bundle/lib/frozen/full_fasta_p4.py": "f4cb23d04a50c9fa157cf0c04d761801ba5345d948c304dcbef7b9f1872a6c3e",
+    "bundle/lib/frozen/prepare_p4_input.py": "63dab16772b45e2256d89033b9a8a8c51865f27a744a034cf49371c00feae24a",
+    "bundle/lib/frozen/run_muxi8_p4.sh": "9bd7c25912f7bcdaa80169b5a17033bcf3224cfab9770bf577d134254caf7e81",
+    "bundle/lib/frozen/test_p4.py": "e292112033d6808bba1dd55453cdd10caac157bd6824699295f228c4091d2c04",
+    "bundle/lib/rc5/src/genosarc/__init__.py": "6ebf419983d3e66173b93ca01fc9d7936273781b71e70f023cf1675f65d141c9",
+    "bundle/lib/rc5/src/genosarc/fasta_codec.py": "e99bfa2068926d7bd660d4b732aaeec4fead8e5314e47c611458ff6ce48d9770",
+    "bundle/lib/rc5/src/genosarc/fasta_input.py": "cf16b6b23eb8e4e6bb970b2c5c957ee6e903a4dedc380456f32168d438678e4a",
+    "bundle/lib/rc5/src/genosarc/probability_codec.py": "3ddb9ab0829a5da11ea980f798a0b4681bd9270450f31d61d187915ab4ea3a74",
+    "bundle/lib/rc5/src/genosarc/range_codec.py": "3490db546b81e278e720eb0f94c7e4a82637848ba6b68cfaf9f71bd522cfbcab",
+    "bundle/lib/rolling/compat/hf_transformers452_torch_lt25/sitecustomize.py": "b3f0bb63b0c94f68eeae09a19ba7b6d2101f97cfbfd853764a5bb3dd1c4b308b",
+    "bundle/lib/rolling/src/batched_block_anchor_roundtrip.py": "acbb6b5ab6825d1fd11655928a51e286bbb40a11a6722bf5fd1db985debcced9",
+    "bundle/lib/rolling/src/batched_block_anchor_roundtrip_multigpu_benchmark.py": "8d7c2fdd5db9de0ec1beaea79c1d7c6a60cd563558f66eeeae2fd4e393e9d1fe",
+    "bundle/lib/rolling/src/block_anchor_fasta_archive_codec.py": "d2722676536e5867fc908f90009c530948fc2713a4f794e308eae93379aa36e1",
+    "bundle/lib/rolling/src/full_fasta_range_archive_probe.py": "93b4ff321c1069183d611ed5bb21a3af0d946b01830fa06960a7d487c6f1be01",
+    "bundle/lib/rolling/src/packed_anchor_chain_experiment.py": "acdb4662e43d2fe24b4ded62947d224bc07fbb145616fbacb4fb845df5f68a11",
+    "bundle/lib/rolling/src/probability_range_fasta_probe.py": "77e690d804b197ed572c6d17972abd435c1c3370c417ef883852bce95a297467",
+    "bundle/lib/rolling/src/streaming_fasta_archive_codec.py": "d41a7e775842fe2a65dc57f743e1392b5731917ce49dc2cf86fb075b90130f60",
+    "bundle/lib/rolling/src/zero_context_chain_codec.py": "1adde204dee261de19e2a6e4cd9d04f4b80ba6f79155768fe126c8d062ea5b1b",
+    "bundle/lib/rolling/src/zero_context_rolling_assigned_experiment.py": "d4e0f36cc2c4a98c20ecf0482ad046fcafea85142eb409fa86f5c0ef056d3e5f",
+    "bundle/run_common.sh": "9afbd13a844582fd87406b36c3ec1efeb6d6e97e32b9799bf6b3d7eea8ca6a09",
+    "portable/portable_codec.py": "f086d03259e0a303cc62cb7575387cace62d59206805a57fa4c9588f44aaa0ad"
+  },
+  "input": {
+    "acgt_bases": 131078,
+    "acgt_sha256": "00113afa977ed997e266922fe6f482e1ef2d15e61234a10763456734289ec9e7",
+    "chain_count": 16,
+    "continuous_runs": 3,
+    "final_line_without_newline": true,
+    "has_crlf": true,
+    "has_lf": true,
+    "logical_rounds": 1,
+    "lowercase_bases": 8198,
+    "max_chain_bases": 9363,
+    "min_chain_bases": 2,
+    "n_bases": 5,
+    "original_bytes": 134441,
+    "original_sha256": "b263f767143b47dc9053369fe3485984cef71a9caf95b991edd7c177624f7607",
+    "other_bases": 10,
+    "per_gpu_batch": 16,
+    "records": 3,
+    "total_sequence_chars": 131093,
+    "workers": 1
+  },
+  "archive_bytes": 42548,
+  "archive_sha256": "10d98b50f97a2091bb94e1ed0a595fad4691ea88ff3b7d7c4653d38b1c2baca8",
+  "restored_fasta_sha256": "b263f767143b47dc9053369fe3485984cef71a9caf95b991edd7c177624f7607",
+  "full_fasta_roundtrip_ok": true,
+  "cdf_transcript_identical": true,
+  "bytewise_cmp_ok": true,
+  "phases": {
+    "encode": {
+      "codec_end_to_end_seconds": 747.0912829459412,
+      "launcher_elapsed_seconds": 749.8184649329633,
+      "worker_model_load_seconds": [
+        31.935325633035973
+      ],
+      "worker_codec_seconds": [
+        610.4837461040588
+      ],
+      "peak_torch_allocated_bytes": 2735762944,
+      "peak_torch_reserved_bytes": 3374317568,
+      "max_cache_len": 512,
+      "all_predicted_bases": 131062,
+      "rolling_state_lifecycle_verified": true
+    },
+    "decode": {
+      "codec_end_to_end_seconds": 750.3738792699296,
+      "launcher_elapsed_seconds": 758.5438327440061,
+      "worker_model_load_seconds": [
+        104.45102699194103
+      ],
+      "worker_codec_seconds": [
+        611.6208265729947
+      ],
+      "peak_torch_allocated_bytes": 2735762944,
+      "peak_torch_reserved_bytes": 3374317568,
+      "max_cache_len": 512,
+      "all_predicted_bases": 131062,
+      "rolling_state_lifecycle_verified": true
+    }
+  },
+  "scope": {
+    "input_type": "synthetic multi-record FASTA recovery fixture",
+    "gpu_shared_with_existing_job": true,
+    "performance_benchmark": false,
+    "full_genome_validation": false,
+    "genos10b_validation": false,
+    "cross_gpu_or_runtime_archive_recovery": false
+  }
+}

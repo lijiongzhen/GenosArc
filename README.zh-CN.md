@@ -11,6 +11,11 @@
 本地终端上传与维护见 [GITHUB_TERMINAL.zh-CN.md](docs/GITHUB_TERMINAL.zh-CN.md)。
 新版独立仓库在根目录安装，旧 rc5 仓库保留为 `lijiongzhen/GenosArc--v1`。
 
+真实 Genos-1.2B 已在单张 NVIDIA A40、W512、batch 16、BF16/SDPA 下完成
+134,441 字节合成 FASTA 的编码和独立解码，CDF、SHA-256 及逐字节比较均通过。
+详见[验收记录](evidence/a40_genos12b_b16_acceptance.json)。本次为小文件功能验收；
+A40 全基因组、其他 batch 和 10B 的 A40 运行尚未验收。
+
 ## 模型已公开，权重不随软件上传
 
 GenosArc 使用的 Genos-1.2B 和原版 Genos-10B 均为已经公开发布的预训练模型。
@@ -93,7 +98,7 @@ MODEL=/模型路径/Genos-1.2B PROFILE=genos12b bash examples/roundtrip.sh
 头信息及原始换行布局恢复。不提供 FASTQ 编码，也不恢复 gzip 容器本身。
 默认文件大小上限 4 GiB，可用 `--max-input-bytes` 显式提高，但必须自行评估内存。
 
-每任务独占八张卡，建议每卡至少约 60 GiB 空闲显存。既有完整基因组任务的主机
+论文模式每任务独占八张卡，建议每卡至少约 60 GiB 空闲显存。既有完整基因组任务的主机
 进程树 PSS 最高约 138.5 GiB（1.2B）和 204.2 GiB（10B），建议至少预留 256 GiB
 主机内存并留余量。小文件也不意味着模型加载与固定 batch 所需资源会同比下降。
 先编码再解码，同一组八卡不要同时运行两者。
