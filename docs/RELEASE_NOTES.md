@@ -1,0 +1,50 @@
+# GenosArc W512 v2.1.0
+
+Complete, byte-preserving DNA FASTA encoding and independent decoding with
+pretrained Genos sequence probabilities.
+
+## Included
+
+- Genos-1.2B manuscript profile: eight MetaX C550 GPUs, batch 4608 per GPU,
+  adaptive contiguous-run chain assignment.
+- Original Genos-10B v1 manuscript profile: eight MetaX C550 GPUs, batch 768 per
+  GPU, chains of at most 16,384 bases.
+- Rolling KV W512, BF16/SDPA, CDF12, complete FASTA layout recovery, source,
+  model, runtime and decoded-file integrity checks.
+- An explicit portable mode with configurable batch, GPU selection and
+  precision for new local archives. Existing archives retain their original
+  numerical runtime and encoding configuration requirements.
+- Apache-2.0 software license, installation instructions, model asset
+  fingerprints, synthetic recovery example and manuscript evidence summary.
+
+## Validation Scope
+
+The 46 recorded historical archive implementation fingerprints match the
+unchanged codec cores (23 accepted complete-file runs for each profile).
+The new 14-test suite passed, including independent CPU tiny-model W512
+roundtrips for both adapters. These are engineering checks, not Genos GPU
+compression measurements.
+
+Real-checkpoint deployment acceptance of the new launcher on the intended
+eight-C550 runtime is pending in the packaged validation record. Run
+`docs/MUXI_ACCEPTANCE.md`, retain logs, and replace this sentence with the actual
+results before publishing a validated release. A40 real-checkpoint acceptance
+has not been established; do not infer it from CPU or MetaX checks.
+
+## Install
+
+From the standalone W512 repository root, run:
+
+```bash
+python -m pip install -r environments/requirements-codec.txt
+python -m pip install --no-deps .
+genosarc-w512 check-release
+```
+
+Supply platform-appropriate PyTorch and exact checkpoint assets separately.
+The wheel and source distributions do not include model weights or genomes.
+The `SHA256SUMS` attachment covers the three supplied distribution artifacts.
+
+This release does not provide regional sequence extraction or promise
+cross-platform decoding of existing archives. Changing batch or GPU count may
+also change the adaptive 1.2B chain partition and compression results.

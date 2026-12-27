@@ -1,0 +1,43 @@
+{
+  "files": {
+    "config.json": {
+      "bytes": 804,
+      "sha256": "00489299f54387179d489e256f5ab65e7923b9e80e11986a63c329f49af7e0aa"
+    },
+    "model.safetensors": {
+      "bytes": 4984424416,
+      "sha256": "9a325f2cdf8071f2039f9a3b1073302cdd3d371b4a47722643c01cc8a54db211"
+    },
+    "special_tokens_map.json": {
+      "bytes": 220,
+      "sha256": "55b06e258013887ea8f25b3ee2c56216d28785c875cfa2c16b78b89abc2c0a56"
+    },
+    "tokenizer.json": {
+      "bytes": 2950,
+      "sha256": "fc01d967ff1a8fd89a329e9bd565abe79743ab4c063ac82ce9ec3e73199e697e"
+    },
+    "tokenizer_config.json": {
+      "bytes": 1764,
+      "sha256": "d1da729e0b71e3ba18723f5d4191fb985cfd5db7f83126a7ac64ec0cd87fee91"
+    }
+  },
+  "position_limit": 1048576,
+  "profile": "genos12b",
+  "runtime": {
+    "attention": "sdpa",
+    "cuda_visible_devices": "0,1,2,3,4,5,6,7",
+    "device": "cuda",
+    "gpus": [
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550"
+    ],
+    "torch": "2.6.0+metax20251108.683",
+    "transformers": "4.52.4"
+  }
+}

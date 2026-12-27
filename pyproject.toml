@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genosarc-w512"
+version = "2.1.0"
+description = "Frozen W512 complete-FASTA GenosArc codec used for the manuscript experiments"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+maintainers = [{name = "Jiongzhen Li", email = "lijiongzhen@genomics.cn"}]
+dependencies = []
+
+[project.optional-dependencies]
+codec = ["transformers==4.52.4", "numpy>=1.24,<3", "safetensors>=0.4", "Brotli>=1.1"]
+
+[project.scripts]
+genosarc-w512 = "genosarc_w512.cli:main"
+
+[project.urls]
+Repository = "https://github.com/lijiongzhen/GenosArc"
+Issues = "https://github.com/lijiongzhen/GenosArc/issues"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+license-files = ["LICENSE", "NOTICE-THIRD-PARTY.md"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["genosarc_w512"]
+namespaces = false
+
+[tool.setuptools.package-data]
+genosarc_w512 = ["release_manifest.json", "models/*.json", "*.sh", "_vendor/**/*"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["**/__pycache__/*", "**/*.pyc", "**/*.pyo"]

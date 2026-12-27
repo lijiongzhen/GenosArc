@@ -1,0 +1,10 @@
+include LICENSE NOTICE-THIRD-PARTY.md README.md README.zh-CN.md CHANGELOG.md
+include .gitattributes .gitignore
+recursive-include docs *.md
+recursive-include environments *.txt *.json
+recursive-include examples *.fa *.py *.sh *.md
+recursive-include tests *.py
+recursive-include tools *.py *.yml
+recursive-include evidence *.csv *.json *.md
+recursive-include src/genosarc_w512 *.py *.sh *.json *.txt
+global-exclude __pycache__ *.py[cod]

@@ -1,0 +1,6 @@
+# Install the platform's PyTorch build separately: the validated MetaX build for
+# manuscript mode, or a driver-compatible NVIDIA CUDA build for portable mode.
+transformers==4.52.4
+numpy>=1.24,<3
+safetensors>=0.4
+Brotli>=1.1

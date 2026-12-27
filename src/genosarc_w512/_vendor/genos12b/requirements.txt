@@ -1,0 +1,7 @@
+# Install a hardware-compatible PyTorch build separately.
+# The historical Genos checkpoint records transformers 4.52.4.
+transformers==4.52.4
+numpy>=1.24,<3
+safetensors>=0.4
+brotli>=1.1
+

@@ -1,0 +1,21 @@
+{
+  "archived_runtime": {
+    "attention": "sdpa",
+    "cuda_visible_devices": "0,1,2,3,4,5,6,7",
+    "device": "cuda",
+    "gpus": [
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550"
+    ],
+    "torch": "2.6.0+metax20251108.683",
+    "transformers": "4.52.4"
+  },
+  "note": "The archive stores these torch/transformers/GPU fields; full container and dependency locks were not recorded",
+  "python_family": "3.10"
+}

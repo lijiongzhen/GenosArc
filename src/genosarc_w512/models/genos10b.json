@@ -1,0 +1,79 @@
+{
+  "files": {
+    "config.json": {
+      "bytes": 805,
+      "sha256": "a9a1c25e3c9fae0dd138a2daa964a6395561ab11999698c47ee00c5963215279"
+    },
+    "model-00001-of-00009.safetensors": {
+      "bytes": 4970551048,
+      "sha256": "99a5120dd7cf640087adfada3f24f82a123ca90068df01b4715d3cfecd1e2d7d"
+    },
+    "model-00002-of-00009.safetensors": {
+      "bytes": 4899116256,
+      "sha256": "b2d6c6d88a9e9dbf28c129611cd7758088a7018a69b9b912869e0b4c9df180cc"
+    },
+    "model-00003-of-00009.safetensors": {
+      "bytes": 4966389640,
+      "sha256": "3e31bb60ce2323679c3c874c5db025a87026e4ba1f849551d9f764ea27214e6e"
+    },
+    "model-00004-of-00009.safetensors": {
+      "bytes": 4899116256,
+      "sha256": "169f3d2c06c85fedd77c14269f1306d4c931e163d1d5a0fadf2a8f3ad905e8e2"
+    },
+    "model-00005-of-00009.safetensors": {
+      "bytes": 4966389640,
+      "sha256": "fe14dd586e2b1da2358155c9b8dea55bf448e7787cb406ca22e677a924ed0ed7"
+    },
+    "model-00006-of-00009.safetensors": {
+      "bytes": 4899116256,
+      "sha256": "bfb1b39febc0dc554e6014cbc9cf8a26ecbbef7d64b3d16d275e2c061393ce11"
+    },
+    "model-00007-of-00009.safetensors": {
+      "bytes": 4966389648,
+      "sha256": "09d4dd02b0b4b392a33027d53a7944d076bbbe1c15c07d00a559ef589e5e4ae3"
+    },
+    "model-00008-of-00009.safetensors": {
+      "bytes": 4899116304,
+      "sha256": "f73864f4346d704e62883920c2654412a1801785bb5582832bb23d78b9fa9398"
+    },
+    "model-00009-of-00009.safetensors": {
+      "bytes": 1614858176,
+      "sha256": "40f2c4a1ac4e26a112192d56963a8c8f13155159de7ab59b20ad541e2789723b"
+    },
+    "model.safetensors.index.json": {
+      "bytes": 34718,
+      "sha256": "97762b0c1eebe2e7795c03e8fa4480209e5eb2cbfa15b1bb5fce2862fe3abc26"
+    },
+    "special_tokens_map.json": {
+      "bytes": 220,
+      "sha256": "55b06e258013887ea8f25b3ee2c56216d28785c875cfa2c16b78b89abc2c0a56"
+    },
+    "tokenizer.json": {
+      "bytes": 2950,
+      "sha256": "fc01d967ff1a8fd89a329e9bd565abe79743ab4c063ac82ce9ec3e73199e697e"
+    },
+    "tokenizer_config.json": {
+      "bytes": 1764,
+      "sha256": "d1da729e0b71e3ba18723f5d4191fb985cfd5db7f83126a7ac64ec0cd87fee91"
+    }
+  },
+  "position_limit": 1048576,
+  "profile": "genos10b",
+  "runtime": {
+    "attention": "sdpa",
+    "cuda_visible_devices": "0,1,2,3,4,5,6,7",
+    "device": "cuda",
+    "gpus": [
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550",
+      "MetaX C550"
+    ],
+    "torch": "2.6.0+metax20251108.683",
+    "transformers": "4.52.4"
+  }
+}

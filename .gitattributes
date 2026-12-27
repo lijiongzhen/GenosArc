@@ -1,0 +1,7 @@
+# Archive fingerprints and layout fixtures require exact checkout bytes.
+src/genosarc_w512/** -text
+evidence/*.csv -text
+examples/*.fa -text
+*.md text eol=lf
+.github/**/*.yml text eol=lf
+examples/*.sh text eol=lf
