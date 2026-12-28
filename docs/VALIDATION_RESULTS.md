@@ -43,6 +43,31 @@
   batches, real Genos-10B A40 inference and cross-platform archive recovery
   remain outside this acceptance scope.
 
+## Real-Checkpoint Eight-C550 Acceptance: 2026-12-28
+
+Both public manuscript profiles completed encoding and independent decoding
+of the 134,441-byte, three-record synthetic FASTA on eight MetaX C550 GPUs.
+The runtime was PyTorch `2.6.0+metax20251108.683`, Transformers `4.52.4`,
+BF16/SDPA and W512. The recorded release manifests match the current package.
+
+| Profile | Batch per GPU | Chain count | Maximum chain length | Archive bytes | Codec encode/decode seconds |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `genos12b` | 4608 | 36,864 | 4 | 222,698 | 29.07 / 23.00 |
+| `genos10b` | 768 | 10 | 16,384 | 86,502 | 1212.24 / 1214.87 |
+
+Both phases exited with code zero. Independent decoding passed the CDF
+transcript, full-file SHA-256 and byte comparison checks. The recovered files
+were compared again and their hashes recalculated when recording this evidence.
+Both configurations used model prediction without raw fallback. The 10B test
+exercised the 512-base rolling cache beyond warmup; the adaptive 1.2B chains
+were only 2-4 bases and do not cover rolling-cache eviction in this short test.
+
+These are deployment checks, not performance benchmarks or additional
+full-genome results. Fixed-batch and per-chain overhead can exceed the input
+size, as in the small 1.2B fixture. Existing full-genome evidence remains
+separate. Genos-10B on A40 and cross-platform recovery are not covered.
+See the [machine-readable MetaX record](../evidence/muxi_manuscript_acceptance.json).
+
 ## Version 2.0.0 Baseline
 
 - Source audit: all 46 recorded archive implementation fingerprints match the
@@ -62,7 +87,6 @@
   Its 36,864 chains have lengths 2-4 bp, so the model prediction path will be
   used during the real-node recovery example.
 
-The new public launcher's real-checkpoint eight-C550 recovery example has not
-been executed on this packaging host. Run `examples/roundtrip.sh` for each
-profile on the validated MACA node before publishing the tag. The CPU results
-and historical source audit do not replace that deployment check.
+The eight-C550 deployment checks were executed on MACA nodes separately from
+this packaging host, as recorded above. The CPU results and historical source
+audit are distinct from those real-checkpoint deployment checks.

@@ -22,6 +22,21 @@ separate sampled measurement, not a factor in allocated GPU hours. The GPU
 and host-memory columns keep the historical measurement scope. This package
 does not include raw genomes, model weights or the very large full run logs.
 
+## Eight-C550 Deployment Acceptance
+
+`muxi_manuscript_acceptance.json` records real-checkpoint deployment of both
+public manuscript profiles on 2026-12-28, using eight MetaX C550 GPUs. Encoding
+and independent decoding succeeded at batch 4608 (1.2B) and batch 768 (10B).
+CDF transcripts and full-file SHA-256 matched, and the restored files passed
+both the recorded and independently repeated byte comparisons. The recorded
+release manifests match the current frozen package manifest.
+
+This synthetic 134,441-byte fixture is a functionality check. The 1.2B adaptive
+chains are 2-4 bases long, so they do not exercise rolling-cache eviction; the
+10B chains reach 16,384 bases and exercise the W512 cache beyond warmup.
+Reported durations and archive sizes are diagnostic, not performance results.
+The record excludes model weights, raw logs and internal absolute paths.
+
 ## Single-A40 Functionality Acceptance
 
 `a40_genos12b_b16_acceptance.json` records a separate real Genos-1.2B test of

@@ -25,10 +25,13 @@ The new 14-test suite passed, including independent CPU tiny-model W512
 roundtrips for both adapters. These are engineering checks, not Genos GPU
 compression measurements.
 
-Real-checkpoint deployment acceptance of the new launcher on the intended
-eight-C550 runtime is pending in the packaged validation record. Run
-`docs/MUXI_ACCEPTANCE.md`, retain logs, and replace this sentence with the actual
-results before publishing a validated release.
+Real-checkpoint deployment acceptance of the public launcher passed for both
+manuscript profiles on eight MetaX C550 GPUs on 2026-12-28. The 134,441-byte
+synthetic FASTA passed independent decoding, CDF, SHA-256 and byte comparison
+checks at batch 4608 (1.2B) and 768 (10B). The 10B test exercised the W512
+rolling cache; the 1.2B fixture has short adaptive chains. See the
+[MetaX acceptance record](../evidence/muxi_manuscript_acceptance.json).
+These are deployment checks, not new full-genome performance measurements.
 
 Real Genos-1.2B acceptance passed on one NVIDIA A40 at batch 16 and BF16/SDPA,
 using the 134,441-byte synthetic recovery fixture. Independent decoding passed

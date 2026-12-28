@@ -1,0 +1,121 @@
+{
+  "status": "passed",
+  "validation_date": "2026-12-28",
+  "software_version": "2.1.0",
+  "reviewed_repository_commit": "8ec5cec5edf89180ea71bf864c51347af7a958a6",
+  "release_manifest_sha256": "b8992c709d16328c040788bf48efd38afbd28007d15788105576f7cb51072956",
+  "recorded_release_manifests_match_packaged_manifest": true,
+  "runtime": {
+    "gpu_type": "MetaX C550",
+    "gpu_count": 8,
+    "gpu_ids": "0,1,2,3,4,5,6,7",
+    "torch": "2.6.0+metax20251108.683",
+    "transformers": "4.52.4",
+    "attention": "sdpa",
+    "dtype": "bf16",
+    "kv_window": 512,
+    "block_size": 512,
+    "warmup_bases": 1024,
+    "cdf_bits": 12
+  },
+  "input": {
+    "type": "synthetic multi-record FASTA recovery fixture",
+    "original_bytes": 134441,
+    "total_sequence_chars": 131093,
+    "acgt_bases": 131078,
+    "records": 3,
+    "lowercase_bases": 8198,
+    "n_bases": 5,
+    "other_bases": 10,
+    "has_crlf": true,
+    "has_lf": true,
+    "final_line_without_newline": true,
+    "original_sha256": "b263f767143b47dc9053369fe3485984cef71a9caf95b991edd7c177624f7607"
+  },
+  "runs": [
+    {
+      "profile": "genos12b",
+      "run_id": "genos12b_v1",
+      "execution": {
+        "mode": "manuscript",
+        "batch": 4608,
+        "gpu_ids": "0,1,2,3,4,5,6,7",
+        "dtype": "bf16"
+      },
+      "chain_count": 36864,
+      "min_chain_bases": 2,
+      "max_chain_bases": 4,
+      "all_predicted_bases": 94214,
+      "archive_bytes": 222698,
+      "archive_sha256": "52818a4f4653aeeaed4973dc3023729230613fd50a3b167fbbaca8b839deed12",
+      "restored_fasta_sha256": "b263f767143b47dc9053369fe3485984cef71a9caf95b991edd7c177624f7607",
+      "encode_exit_code": 0,
+      "decode_exit_code": 0,
+      "full_fasta_roundtrip_ok": true,
+      "cdf_transcript_identical": true,
+      "recorded_bytewise_cmp_ok": true,
+      "independently_rechecked_bytewise_cmp_ok": true,
+      "encode": {
+        "codec_end_to_end_seconds": 29.07228976674378,
+        "launcher_elapsed_seconds": 33.562261608894914,
+        "max_cache_len": 4,
+        "raw_fallback_blocks": 0,
+        "state_lifecycle_verified": true
+      },
+      "decode": {
+        "codec_end_to_end_seconds": 23.002057312987745,
+        "launcher_elapsed_seconds": 27.56459271768108,
+        "max_cache_len": 4,
+        "raw_fallback_blocks": 0,
+        "state_lifecycle_verified": true
+      },
+      "scope_note": "Short adaptive chains exercise real prediction and recovery but do not exercise rolling-cache eviction or steady-state throughput. Archive overhead exceeds this small input size."
+    },
+    {
+      "profile": "genos10b",
+      "run_id": "genos10b_04",
+      "execution": {
+        "mode": "manuscript",
+        "batch": 768,
+        "gpu_ids": "0,1,2,3,4,5,6,7",
+        "dtype": "bf16"
+      },
+      "chain_count": 10,
+      "min_chain_bases": 2,
+      "max_chain_bases": 16384,
+      "all_predicted_bases": 131068,
+      "archive_bytes": 86502,
+      "archive_sha256": "f2da3e140b53b53cfcf0f4f869bc677e172517dc5dcb2a55197ac2cf7d7e1913",
+      "restored_fasta_sha256": "b263f767143b47dc9053369fe3485984cef71a9caf95b991edd7c177624f7607",
+      "encode_exit_code": 0,
+      "decode_exit_code": 0,
+      "full_fasta_roundtrip_ok": true,
+      "cdf_transcript_identical": true,
+      "recorded_bytewise_cmp_ok": true,
+      "independently_rechecked_bytewise_cmp_ok": true,
+      "encode": {
+        "codec_end_to_end_seconds": 1212.2388471709564,
+        "launcher_elapsed_seconds": 1216.6573290580418,
+        "max_cache_len": 512,
+        "raw_fallback_blocks": 0,
+        "state_lifecycle_verified": true
+      },
+      "decode": {
+        "codec_end_to_end_seconds": 1214.867592924973,
+        "launcher_elapsed_seconds": 1219.2147554708645,
+        "max_cache_len": 512,
+        "raw_fallback_blocks": 0,
+        "state_lifecycle_verified": true
+      },
+      "scope_note": "Both phases exercise the 512-base rolling cache with chains longer than the 1024-base warmup. This is still a small-input deployment test."
+    }
+  ],
+  "scope": {
+    "public_launcher_real_checkpoint_deployment": true,
+    "performance_benchmark": false,
+    "new_full_genome_experiment": false,
+    "a40_genos10b_validation": false,
+    "cross_gpu_or_runtime_archive_recovery": false,
+    "raw_logs_and_internal_absolute_paths_included": false
+  }
+}

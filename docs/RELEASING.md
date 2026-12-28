@@ -8,8 +8,9 @@ this W512 package and distinguishes it from the existing rc5 software.
 
 1. On the intended eight-C550 runtime, install this package and run
    `examples/roundtrip.sh` once per profile. Keep its complete logs and model
-   checks. Existing whole-genome evidence supports the unchanged codec cores;
-   the new public launcher still needs deployment acceptance on that platform.
+   checks. This step passed for both profiles on 2026-12-28; see the
+   [MetaX acceptance record](../evidence/muxi_manuscript_acceptance.json).
+   Existing whole-genome evidence supports the unchanged codec cores.
    To claim A40 validation, also run a real-checkpoint roundtrip with
    `MODE=portable BATCH=16 GPU_IDS=0` on an available A40. The CPU tiny-model
    adapter tests alone do not establish real-model CUDA compatibility.

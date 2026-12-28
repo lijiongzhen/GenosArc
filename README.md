@@ -22,6 +22,13 @@ root. The earlier rc5 project is maintained separately as
 `lijiongzhen/GenosArc--v1`. See [MetaX acceptance commands](docs/MUXI_ACCEPTANCE.md)
 and the [terminal upload guide](docs/GITHUB_TERMINAL.zh-CN.md).
 
+Both public manuscript profiles passed real-checkpoint encoding and independent
+decoding on eight MetaX C550 GPUs on 2026-12-28. CDF transcripts, full-file
+SHA-256 and byte comparisons passed for the synthetic recovery fixture.
+See the [MetaX acceptance record](evidence/muxi_manuscript_acceptance.json)
+for the configuration and test scope; these short runs are not performance
+benchmarks.
+
 ## Public Model Dependency
 
 **Model weights are not included in this repository or its software packages.**

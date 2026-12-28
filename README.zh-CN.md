@@ -16,6 +16,11 @@
 详见[验收记录](evidence/a40_genos12b_b16_acceptance.json)。本次为小文件功能验收；
 A40 全基因组、其他 batch 和 10B 的 A40 运行尚未验收。
 
+2026-12-28，1.2B 和 10B 的统一入口均已在沐曦 C550 八卡上完成真实模型
+编码与独立解码，CDF、完整文件 SHA-256 和逐字节比较全部通过。详见
+[沐曦验收记录](evidence/muxi_manuscript_acceptance.json)。这是小文件部署验收，
+运行时间不作为全基因组性能数据。
+
 ## 模型已公开，权重不随软件上传
 
 GenosArc 使用的 Genos-1.2B 和原版 Genos-10B 均为已经公开发布的预训练模型。
