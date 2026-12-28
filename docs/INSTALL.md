@@ -46,6 +46,16 @@ The distribution name and command are `genosarc-w512`, separate from the legacy
 `genosarc` rc5 package. Preserve an old environment/release when recovering old
 rc5 archives. This release understands W512 `.gfra1` archives only.
 
+### Recovery Example Without Installation
+
+From a complete source checkout, `examples/roundtrip.sh` loads the adjacent
+`src/` package and uses `${PYTHON:-python3} -m genosarc_w512` for every command.
+It does not depend on the `genosarc-w512` console script being installed or on
+PATH. The matching platform Python and codec dependencies are still required.
+Set `PYTHON=/path/to/python` to choose that interpreter. This is useful for
+fresh containers that mount the source and models but have no local package
+installation. See [MetaX acceptance](MUXI_ACCEPTANCE.md) for complete commands.
+
 ## Supply Checkpoints Separately
 
 The model project is [Zhejiang Lab Genos](https://github.com/zhejianglab/Genos).

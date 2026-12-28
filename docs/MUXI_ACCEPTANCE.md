@@ -3,19 +3,36 @@
 在之前完整基因组实验使用的八卡 C550 镜像中运行，保留原有沐曦 PyTorch。
 本文件给出新版统一入口的部署测试；不需要重做全基因组实验。
 
-## 安装一次
+## 推荐：直接从源码验收
 
 进入软件目录。在服务器上的原目录为：
 
 ```bash
 cd /mnt/genos100-new/peixunban/lijiongzhen/yasuo/BMC/script/GenosArc_W512_v2.1.0
-python3 -m pip install --no-deps .
-genosarc-w512 check-release
+PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}" python3 -m genosarc_w512 check-release
 ```
 
-如果从 GitHub 获取新版独立仓库，则在仓库根目录执行相同安装命令。
+`examples/roundtrip.sh` 自动从该目录的 `src` 加载软件，统一使用
+`${PYTHON:-python3} -m genosarc_w512`，不需要先安装控制台命令。
+需要选择其他解释器时，在启动命令前添加 `PYTHON=/实际环境/bin/python`。
+脚本先检查软件和模型，再生成测试 FASTA；随后编码、独立解码并比较原文件。
+
+如果从 GitHub 获取新版独立仓库，则在仓库根目录执行相同命令。
 使用 Python 3.10、`torch==2.6.0+metax20251108.683`、
 `transformers==4.52.4`。依赖已满足时不要重新安装 torch。
+
+## 可选：安装为控制台命令
+
+需要在任意目录直接调用 `genosarc-w512` 时，在当前节点的目标 Python 环境安装：
+
+```bash
+python3 -m pip install --no-deps .
+python3 -m genosarc_w512 check-release
+```
+
+Python 包安装不随共享源码目录自动出现在其他容器中。出现
+`genosarc-w512: command not found` 表示当前环境没有可用的命令入口，
+可能未安装或安装目录未加入 PATH。直接使用上面的源码入口可避免此问题。
 
 ## 1.2B
 
