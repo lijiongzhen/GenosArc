@@ -13,7 +13,7 @@ python3 -m pip install --no-deps .
 genosarc-w512 check-release
 ```
 
-如果从 GitHub 获取到仓库的 `w512/` 子目录，则在该目录中执行相同安装命令。
+如果从 GitHub 获取新版独立仓库，则在仓库根目录执行相同安装命令。
 使用 Python 3.10、`torch==2.6.0+metax20251108.683`、
 `transformers==4.52.4`。依赖已满足时不要重新安装 torch。
 
@@ -30,8 +30,12 @@ bash examples/roundtrip.sh
 
 ## 10B
 
+先把 `MODEL` 改为当前节点实际可访问、且通过完整模型指纹校验的目录。
+本文固定模型的公开 revision 和下载方法见 [MODEL_SOURCES.md](MODEL_SOURCES.md)。
+历史实验中的内部挂载路径不一定存在于新的运行节点。
+
 ```bash
-MODEL=/mnt/zzbnew/peixunban/group_01_model/fengxuyang/00.project/04.megatron2hf/output/Genos-10B \
+MODEL=/path/to/verified/Genos-10B \
 PROFILE=genos10b \
 MODE=manuscript \
 GPU_IDS=0,1,2,3,4,5,6,7 \
@@ -39,8 +43,11 @@ OUT=/mnt/genos100-new/peixunban/lijiongzhen/yasuo/BMC/output/20261228_muxi_w512_
 bash examples/roundtrip.sh
 ```
 
-10B 路径来自既有供体实验的模型挂载配置。本次打包主机不能访问该挂载，
-若实际节点使用其他挂载路径，只调整 `MODEL`，不要更换权重或模型版本。
+可以更换目录路径，但权重、分词器、索引和配置文件均须与发布清单匹配。
+本文 10B 的 `max_position_embeddings=1048576`；旧模型副本中该值可能为
+`8192`，不能直接替代本文配置。即使张量相同，`config.json` 不同也会被拒绝。
+不要关闭指纹检查。需要复用已有权重时，应逐文件核验，并在独立目录中组合
+已验证的权重与本文固定版本的完整元数据；不要修改多人共用的原模型目录。
 同一节点依次运行两项；两个独立八卡节点可以各运行一项。首次运行使用新输出
 目录；重复运行改为 `genos12b_v2`、`genos10b_v2` 等，保留上次结果。
 
@@ -76,6 +83,9 @@ decode/run_status.txt
 1.2B 在论文 batch 下的测试 chain 很短，不覆盖 W512 缓存淘汰或稳定吞吐率；
 这些路径的历史完整基因组证据与 CPU W512 回环证据见 `VALIDATION_RESULTS.md`。
 不要把此处的小文件速度写作论文的全基因组性能，也不要据此声称 A40 已验证。
+
+安装阶段的 pip root-user 提示是警告，不等于编解码失败。
+`No such file or directory` 则需要核对报错中的模型目录及节点挂载。
 
 ## 可选：单张沐曦卡的小 Batch 入口
 

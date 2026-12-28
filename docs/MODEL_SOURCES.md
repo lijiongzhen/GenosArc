@@ -82,6 +82,20 @@ genosarc-w512 check-model --profile genos10b --model /path/to/models/Genos-10B
 Do not add extra top-level configuration or text files to a checkpoint folder:
 the recorded asset set is checked as well as its hashes. Keep notes elsewhere.
 
+## Reusing An Existing Model Copy
+
+Matching model names or tensor files is insufficient: the complete configuration,
+tokenizer and shard index must also match. The manuscript Genos-10B configuration
+declares `max_position_embeddings=1048576`; older local copies may declare
+`8192`. That copy will fail the configuration fingerprint, and its position limit
+is also smaller than the manuscript's 16,384-base chains.
+
+Prefer downloading the exact revision above. To reuse verified local weights,
+create a separate model directory containing the exact fixed-revision metadata
+and the matching weight files (or links to them), then run `check-model`.
+Restore the known published configuration; do not invent a new context limit,
+disable fingerprint checks or edit a shared upstream checkpoint in place.
+
 ## What The Software Repository Contains
 
 The small JSON files in `src/genosarc_w512/models/` contain filenames, byte sizes,
